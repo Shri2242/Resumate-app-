@@ -1,0 +1,255 @@
+// AI Resume & Job Application Assistant — Prisma schema
+// Based on Architecture Plan §7 (Data Architecture)
+// Adapted for SQLite (JSON stored as String columns, parsed in app layer).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                  String   @id @default(cuid())
+  email               String   @unique
+  name                String?
+  passwordHash        String?
+  avatarUrl           String?
+  onboardingComplete  Boolean  @default(false)
+  onboardingStep      Int      @default(0)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  profile             Profile?
+  settings            Settings?
+  uploadedFiles       UploadedFile[]
+  jobAnalyses         JobAnalysis[]
+  resumeVersions      ResumeVersion[]
+  coverLetters        CoverLetter[]
+  applications        Application[]
+  exports             ExportRecord[]
+  strengthReports     StrengthReport[]
+}
+
+model Profile {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // personal_info: JSON string { name, email, phone, location, linkedin, portfolio }
+  personalInfo  String   @default("{}")
+  summary       String   @default("")
+  // skills: JSON string { technical: [], soft: [], languages: [], tools: [] }
+  skills        String   @default("{}")
+  // confidence per section: JSON { section: "high"|"medium"|"low" }
+  confidence    String   @default("{}")
+  updatedAt     DateTime @updatedAt
+
+  experiences     Experience[]
+  education       Education[]
+  projects        Project[]
+  certifications  Certification[]
+  awards          Award[]
+}
+
+model Experience {
+  id            String   @id @default(cuid())
+  profileId     String
+  profile       Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  title         String
+  company       String
+  location      String   @default("")
+  startDate     String   @default("")
+  endDate       String   @default("")
+  current       Boolean  @default(false)
+  // bullet_points: JSON string array
+  bulletPoints  String   @default("[]")
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Education {
+  id             String   @id @default(cuid())
+  profileId      String
+  profile        Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  degree         String
+  institution    String
+  location       String   @default("")
+  graduationDate String   @default("")
+  gpa            String   @default("")
+  sortOrder      Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Project {
+  id            String   @id @default(cuid())
+  profileId     String
+  profile       Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  title         String
+  description   String   @default("")
+  // technologies: JSON string array
+  technologies  String   @default("[]")
+  url           String   @default("")
+  startDate     String   @default("")
+  endDate       String   @default("")
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Certification {
+  id            String   @id @default(cuid())
+  profileId     String
+  profile       Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  name          String
+  issuer        String   @default("")
+  issueDate     String   @default("")
+  credentialId  String   @default("")
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Award {
+  id            String   @id @default(cuid())
+  profileId     String
+  profile       Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  title         String
+  issuer        String   @default("")
+  date          String   @default("")
+  description   String   @default("")
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model UploadedFile {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fileName    String
+  fileType    String
+  fileSize    Int
+  fileData    String   // base64-encoded file content (SQLite, small files only)
+  uploadedAt  DateTime @default(now())
+}
+
+model JobAnalysis {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobTitle      String
+  company       String
+  location      String   @default("")
+  jobType       String   @default("")
+  experienceLevel String @default("")
+  platform      String   @default("manual")
+  url           String   @default("")
+  // full job description text
+  description   String   @default("")
+  // structured job data: JSON { requirements, preferred, responsibilities, benefits, skills: {technical,soft,domain,tools} }
+  jobData       String   @default("{}")
+  // match analysis: JSON { overall, categories: {name,weight,score}[], matchedKeywords, missingKeywords, suggestions: [{title,why,effort,category}] }
+  matchAnalysis String   @default("{}")
+  matchScore    Float    @default(0)
+  createdAt     DateTime @default(now())
+
+  resumeVersions ResumeVersion[]
+  coverLetters   CoverLetter[]
+  applications   Application[]
+}
+
+model ResumeVersion {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobAnalysisId   String?
+  jobAnalysis     JobAnalysis? @relation(fields: [jobAnalysisId], references: [id], onDelete: SetNull)
+  // tailored structured content: JSON (same shape as profile sections)
+  tailoredContent String   @default("{}")
+  // change summary: JSON [{ section, type, description }]
+  changeSummary   String   @default("[]")
+  templateId      String   @default("modern")
+  matchScore      Float    @default(0)
+  jobTitle        String   @default("")
+  company         String   @default("")
+  starred         Boolean  @default(false)
+  // tags: JSON string array (user-defined labels)
+  tags            String   @default("[]")
+  notes           String   @default("")
+  createdAt       DateTime @default(now())
+}
+
+model CoverLetter {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobAnalysisId String?
+  jobAnalysis   JobAnalysis? @relation(fields: [jobAnalysisId], references: [id], onDelete: SetNull)
+  content       String   @default("")
+  tone          String   @default("professional")
+  length        String   @default("medium")
+  template      String   @default("classic")
+  jobTitle      String   @default("")
+  company       String   @default("")
+  createdAt     DateTime @default(now())
+}
+
+model Application {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobAnalysisId String?  @unique
+  jobAnalysis   JobAnalysis? @relation(fields: [jobAnalysisId], references: [id], onDelete: SetNull)
+  jobTitle      String
+  company       String
+  location      String   @default("")
+  status        String   @default("processed") // processed | exported | applied | interviewing | rejected | offer
+  matchScore    Float    @default(0)
+  notes         String   @default("")
+  appliedAt     DateTime?
+  deadline      DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model ExportRecord {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fileName    String
+  format      String   // pdf | docx
+  docType     String   // resume | cover-letter
+  jobTitle    String   @default("")
+  company     String   @default("")
+  createdAt   DateTime @default(now())
+}
+
+model Settings {
+  id                  String  @id @default(cuid())
+  userId              String  @unique
+  user                User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  defaultTemplate     String  @default("modern")
+  defaultFormat       String  @default("pdf")
+  coverLetterTone     String  @default("professional")
+  coverLetterLength   String  @default("medium")
+  autoDetect          Boolean @default(true)
+  aiAggressiveness    String  @default("balanced")
+  theme               String  @default("system")
+  updatedAt           DateTime @updatedAt
+}
+
+model StrengthReport {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // full StrengthReport JSON
+  report      String
+  overall     Int
+  grade       String
+  createdAt   DateTime @default(now())
+}
+

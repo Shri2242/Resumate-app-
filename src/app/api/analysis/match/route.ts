@@ -1,0 +1,109 @@
+import { NextResponse } from "next/server";
+import { db } from "@/lib/db";
+import { withAuth } from "@/lib/auth";
+import { getProfileForUser } from "@/lib/profile";
+import { extractJob, analyzeMatch } from "@/lib/ai/orchestrator";
+import type { JobData } from "@/types";
+
+// POST: { description, jobTitle?, company?, location?, url? }
+// Extracts structured job data, runs ATS match against the user's profile,
+// creates a JobAnalysis record, and also creates an Application record.
+export const POST = withAuth(async (user, req) => {
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+  const {
+    description,
+    jobTitle,
+    company,
+    location,
+    url,
+  } = body as {
+    description?: string;
+    jobTitle?: string;
+    company?: string;
+    location?: string;
+    url?: string;
+  };
+  if (!description || description.trim().length < 20) {
+    return NextResponse.json(
+      { error: "Please paste a longer job description." },
+      { status: 400 }
+    );
+  }
+
+  const profile = await getProfileForUser(user.id);
+  if (!profile) {
+    return NextResponse.json(
+      { error: "Please create your master resume first." },
+      { status: 409 }
+    );
+  }
+
+  // Extract structured job
+  let job: JobData;
+  try {
+    job = await extractJob(description, { jobTitle, company, location, url });
+  } catch (e) {
+    return NextResponse.json(
+      { error: "Failed to analyze this job description. Please try again." },
+      { status: 502 }
+    );
+  }
+
+  // ATS match analysis
+  let analysis;
+  try {
+    analysis = await analyzeMatch(profile, job);
+  } catch (e) {
+    return NextResponse.json(
+      { error: "Failed to compute ATS match. Please try again." },
+      { status: 502 }
+    );
+  }
+
+  // Persist JobAnalysis
+  const record = await db.jobAnalysis.create({
+    data: {
+      userId: user.id,
+      jobTitle: job.jobTitle || jobTitle || "",
+      company: job.company || company || "",
+      location: job.location || location || "",
+      jobType: job.jobType,
+      experienceLevel: job.experienceLevel,
+      platform: "manual",
+      url: url ?? "",
+      description,
+      jobData: JSON.stringify(job),
+      matchAnalysis: JSON.stringify(analysis),
+      matchScore: analysis.overall,
+    },
+  });
+
+  // Auto-log an Application (status: processed)
+  await db.application.upsert({
+    where: { jobAnalysisId: record.id },
+    create: {
+      userId: user.id,
+      jobAnalysisId: record.id,
+      jobTitle: record.jobTitle,
+      company: record.company,
+      location: record.location,
+      status: "processed",
+      matchScore: analysis.overall,
+    },
+    update: {
+      matchScore: analysis.overall,
+    },
+  });
+
+  return NextResponse.json({
+    id: record.id,
+    job,
+    analysis,
+    matchScore: analysis.overall,
+  });
+});

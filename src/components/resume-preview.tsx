@@ -1,0 +1,824 @@
+"use client";
+
+import { forwardRef } from "react";
+import { toast } from "sonner";
+import { playUiSound } from "@/lib/sound";
+import type {
+  TailoredContent,
+  TailorChange,
+  TemplateId,
+  PersonalInfo,
+  Experience,
+  Education,
+  Project,
+  Certification,
+  Award,
+  Skills,
+} from "@/types";
+
+interface ResumePreviewProps {
+  content: TailoredContent;
+  templateId?: TemplateId;
+  editable?: boolean;
+  changes?: TailorChange[];
+  rejectedSet?: Set<string>;
+  onToggleReject?: (id: string) => void;
+  onEditSectionWithAi?: (sectionName: string) => void;
+  onUpdateContent?: (updated: TailoredContent) => void;
+  className?: string;
+}
+
+const ACCENTS: Record<TemplateId, string> = {
+  shrikant: "#1e3a8a",
+  modern_blue: "#2563eb",
+  sidebar: "#0f172a",
+  ice: "#1e293b",
+  scimics: "#000000",
+};
+
+export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
+  function ResumePreview(
+    {
+      content,
+      templateId = "shrikant",
+      editable = true,
+      changes = [],
+      rejectedSet = new Set(),
+      onToggleReject,
+      onEditSectionWithAi,
+      onUpdateContent,
+      className,
+    },
+    ref
+  ) {
+    const accent = ACCENTS[templateId] || "#1e3a8a";
+    const p = content.personalInfo || {} as PersonalInfo;
+
+    const handleTextEdit = (
+      section: "personalInfo" | "summary",
+      field: string,
+      val: string
+    ) => {
+      if (!onUpdateContent) return;
+      if (section === "summary") {
+        onUpdateContent({ ...content, summary: val });
+      } else if (section === "personalInfo") {
+        onUpdateContent({
+          ...content,
+          personalInfo: { ...content.personalInfo, [field]: val },
+        });
+      }
+    };
+
+    const handleBulletEdit = (expIdx: number, bulletIdx: number, val: string) => {
+      if (!onUpdateContent) return;
+      const newExps = [...(content.experiences || [])];
+      const newBullets = [...(newExps[expIdx].bulletPoints || [])];
+      newBullets[bulletIdx] = val;
+      newExps[expIdx] = { ...newExps[expIdx], bulletPoints: newBullets };
+      onUpdateContent({ ...content, experiences: newExps });
+    };
+
+    const editProps = (onBlurHandler: (val: string) => void) =>
+      editable
+        ? {
+            contentEditable: true,
+            suppressContentEditableWarning: true,
+            onBlur: (e: React.FocusEvent<HTMLElement>) =>
+              onBlurHandler(e.currentTarget.textContent || ""),
+            style: { outline: "none", cursor: "text" },
+            className:
+              "hover:bg-emerald-50/80 focus:bg-emerald-100/90 rounded px-1 transition-all outline-dashed outline-1 outline-emerald-300/80",
+          }
+        : {};
+
+    const renderAiHover = (sectionLabel: string) => (
+      <div className="absolute right-0 top-0 flex items-center gap-1.5 z-20 select-none print:hidden">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            playUiSound("ai");
+            onEditSectionWithAi?.(sectionLabel);
+          }}
+          className="flex items-center gap-1.5 font-bold text-[11px] bg-slate-900 text-emerald-400 hover:bg-slate-800 hover:text-emerald-300 shadow-md rounded-full px-3 py-1 border border-slate-700 transition-all transform hover:scale-105 active:scale-95 cursor-pointer"
+          title={`Edit ${sectionLabel} section with AI prompt`}
+        >
+          <span>✨ Edit with AI</span>
+          <span className="bg-emerald-600 text-white font-extrabold px-1.5 py-0.5 rounded text-[9px] uppercase">
+            Prompt
+          </span>
+        </button>
+      </div>
+    );
+
+    const handleAccept = (changeId: string, e: React.MouseEvent) => {
+      e.stopPropagation();
+      e.preventDefault();
+      playUiSound("accept");
+      if (rejectedSet.has(changeId)) {
+        onToggleReject?.(changeId);
+      }
+      toast.success("✓ Accepted AI suggestion", { duration: 1500 });
+    };
+
+    const handleReject = (changeId: string, e: React.MouseEvent) => {
+      e.stopPropagation();
+      e.preventDefault();
+      playUiSound("reject");
+      if (!rejectedSet.has(changeId)) {
+        onToggleReject?.(changeId);
+      }
+      toast.info("✕ Rejected AI suggestion", { duration: 1500 });
+    };
+
+    const renderAcceptReject = (changeId: string) => {
+      const isRejected = rejectedSet.has(changeId);
+      return (
+        <span className="inline-flex items-center gap-1.5 ml-2 select-none print:hidden align-middle">
+          <button
+            type="button"
+            onClick={(e) => handleAccept(changeId, e)}
+            className={`px-2.5 py-1 text-[11px] font-bold rounded-md transition-all transform active:scale-90 flex items-center gap-1 cursor-pointer shadow-sm border ${
+              !isRejected
+                ? "bg-emerald-600 text-white border-emerald-700 ring-2 ring-emerald-400/40"
+                : "bg-white text-slate-600 border-slate-300 hover:bg-emerald-500 hover:text-white hover:border-emerald-600"
+            }`}
+            title="Accept AI change"
+          >
+            ✓ Accept
+          </button>
+          <button
+            type="button"
+            onClick={(e) => handleReject(changeId, e)}
+            className={`px-2.5 py-1 text-[11px] font-bold rounded-md transition-all transform active:scale-90 flex items-center gap-1 cursor-pointer shadow-sm border ${
+              isRejected
+                ? "bg-rose-600 text-white border-rose-700 ring-2 ring-rose-400/40"
+                : "bg-white text-slate-600 border-slate-300 hover:bg-rose-500 hover:text-white hover:border-rose-600"
+            }`}
+            title="Reject AI change"
+          >
+            ✕ Reject
+          </button>
+        </span>
+      );
+    };
+
+    // =========================================================================
+    // 1. SHRIKANT TEMPLATE (Shrikant Jaiswal.pdf) — LaTeX Style
+    // =========================================================================
+    if (templateId === "shrikant") {
+      return (
+        <div
+          ref={ref}
+          className={`print-area bg-white text-slate-900 ${className ?? ""}`}
+          style={{
+            fontFamily: "Georgia, 'Times New Roman', serif",
+            padding: "40px 48px",
+            minHeight: "100%",
+            fontSize: 13,
+            lineHeight: 1.5,
+          }}
+        >
+          {/* Header */}
+          <header style={{ textAlign: "center", marginBottom: 16 }}>
+            <h1
+              style={{ fontSize: 24, fontWeight: 800, color: "#000", letterSpacing: "0.04em", textTransform: "uppercase", margin: 0 }}
+              {...editProps((v) => handleTextEdit("personalInfo", "name", v))}
+            >
+              {p.name || "SHRIKANT JAISWAL"}
+            </h1>
+            <div style={{ fontSize: 11, color: "#334155", marginTop: 6, display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "4px 8px" }}>
+              {p.phone && <span>{p.phone}</span>}
+              {p.email && <span>| &nbsp;{p.email}</span>}
+              {p.portfolio && <span>| &nbsp;{p.portfolio}</span>}
+              {p.linkedin && <span>| &nbsp;{p.linkedin}</span>}
+            </div>
+          </header>
+
+          {/* Summary */}
+          {content.summary && (
+            <div className="relative" style={{ marginBottom: 14 }}>
+              {renderAiHover("Summary")}
+              <p style={{ margin: 0, color: "#1e293b", textAlign: "justify", fontSize: 12.5 }} {...editProps((v) => handleTextEdit("summary", "", v))}>
+                {p.title && <strong>{p.title} | </strong>}
+                {content.summary}
+              </p>
+            </div>
+          )}
+
+          {/* Education */}
+          {content.education?.length > 0 && (
+            <section className="relative" style={{ marginBottom: 14 }}>
+              {renderAiHover("Education")}
+              <h2 style={{ fontSize: 13, fontWeight: 700, color: "#1e3a8a", textTransform: "uppercase", borderBottom: "1px solid #1e3a8a", paddingBottom: 2, marginBottom: 8, letterSpacing: "0.03em" }}>
+                EDUCATION
+              </h2>
+              {content.education.map((e, idx) => (
+                <div key={idx} style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
+                  <div>
+                    <strong>{e.institution}</strong>, <em>{e.degree}</em> {e.location && `| ${e.location}`}
+                  </div>
+                  <div style={{ fontSize: 12, fontWeight: 500, color: "#334155" }}>
+                    {e.graduationDate}
+                  </div>
+                </div>
+              ))}
+            </section>
+          )}
+
+          {/* Work Experience */}
+          {content.experiences?.length > 0 && (
+            <section className="relative" style={{ marginBottom: 14 }}>
+              {renderAiHover("Work Experience")}
+              <h2 style={{ fontSize: 13, fontWeight: 700, color: "#1e3a8a", textTransform: "uppercase", borderBottom: "1px solid #1e3a8a", paddingBottom: 2, marginBottom: 8, letterSpacing: "0.03em" }}>
+                EXPERIENCE
+              </h2>
+              {content.experiences.map((e, expIdx) => (
+                <div key={expIdx} style={{ marginBottom: 10 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between" }}>
+                    <div>
+                      <strong>{e.company}</strong> <em>{e.title}</em> {e.location && `| (${e.location})`}
+                    </div>
+                    <div style={{ fontSize: 12, fontWeight: 500, color: "#334155" }}>
+                      {[e.startDate, e.current ? "Present" : e.endDate].filter(Boolean).join(" - ")}
+                    </div>
+                  </div>
+                  {e.bulletPoints?.length > 0 && (
+                    <ul style={{ margin: "4px 0 0 0", paddingLeft: 18, listStyleType: "disc" }}>
+                      {e.bulletPoints.map((b, bulletIdx) => {
+                        const changeId = `exp-${expIdx}-b-${bulletIdx}`;
+                        const isRejected = rejectedSet.has(changeId);
+                        return (
+                          <li key={bulletIdx} style={{ marginBottom: 3, color: isRejected ? "#94a3b8" : "#1e293b", fontSize: 12.5 }} className="group/bullet">
+                            <span className={`p-0.5 rounded ${isRejected ? "line-through text-rose-500 opacity-60" : "bg-emerald-50 text-emerald-950 font-medium"}`} {...editProps((v) => handleBulletEdit(expIdx, bulletIdx, v))}>
+                              {b}
+                            </span>
+                            {renderAcceptReject(changeId)}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              ))}
+            </section>
+          )}
+
+          {/* Skills */}
+          {hasSkills(content.skills) && (
+            <section className="relative" style={{ marginBottom: 14 }}>
+              {renderAiHover("Skills")}
+              <h2 style={{ fontSize: 13, fontWeight: 700, color: "#1e3a8a", textTransform: "uppercase", borderBottom: "1px solid #1e3a8a", paddingBottom: 2, marginBottom: 8, letterSpacing: "0.03em" }}>
+                SKILLS &amp; CERTIFICATION
+              </h2>
+              <div style={{ display: "grid", gap: 4, fontSize: 12.5 }}>
+                {content.skills.technical?.length > 0 && (
+                  <div>
+                    <strong style={{ width: 140, display: "inline-block" }}>Technical Skills</strong> {content.skills.technical.join(", ")}
+                  </div>
+                )}
+                {content.skills.tools?.length > 0 && (
+                  <div>
+                    <strong style={{ width: 140, display: "inline-block" }}>Tools &amp; Frameworks</strong> {content.skills.tools.join(", ")}
+                  </div>
+                )}
+                {content.skills.soft?.length > 0 && (
+                  <div>
+                    <strong style={{ width: 140, display: "inline-block" }}>Soft Skills</strong> {content.skills.soft.join(", ")}
+                  </div>
+                )}
+                {content.skills.languages?.length > 0 && (
+                  <div>
+                    <strong style={{ width: 140, display: "inline-block" }}>Languages</strong> {content.skills.languages.join(", ")}
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+
+          {/* Projects */}
+          {content.projects?.length > 0 && (
+            <section className="relative" style={{ marginBottom: 14 }}>
+              {renderAiHover("Projects")}
+              <h2 style={{ fontSize: 13, fontWeight: 700, color: "#1e3a8a", textTransform: "uppercase", borderBottom: "1px solid #1e3a8a", paddingBottom: 2, marginBottom: 8, letterSpacing: "0.03em" }}>
+                PROJECTS
+              </h2>
+              {content.projects.map((pr, idx) => (
+                <div key={idx} style={{ marginBottom: 8 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between" }}>
+                    <strong>{pr.title}</strong> {pr.technologies?.length > 0 && <em>({pr.technologies.join(", ")})</em>}
+                    <span style={{ fontSize: 12, color: "#334155" }}>{[pr.startDate, pr.endDate].filter(Boolean).join(" - ")}</span>
+                  </div>
+                  {pr.description && <div style={{ fontSize: 12, color: "#334155", marginTop: 2 }}>{pr.description}</div>}
+                </div>
+              ))}
+            </section>
+          )}
+        </div>
+      );
+    }
+
+    // =========================================================================
+    // 2. MODERN BLUE TEMPLATE (Shrikant_Jaiswal_Resume_redBus.pdf)
+    // =========================================================================
+    if (templateId === "modern_blue") {
+      return (
+        <div
+          ref={ref}
+          className={`print-area bg-white text-slate-900 ${className ?? ""}`}
+          style={{
+            fontFamily: "'Inter', system-ui, sans-serif",
+            padding: "40px 48px",
+            minHeight: "100%",
+            fontSize: 13,
+            lineHeight: 1.5,
+          }}
+        >
+          {/* Header */}
+          <header style={{ textAlign: "center", marginBottom: 16 }}>
+            <h1
+              style={{ fontSize: 26, fontWeight: 800, color: "#0f172a", margin: 0 }}
+              {...editProps((v) => handleTextEdit("personalInfo", "name", v))}
+            >
+              {p.name || "Shrikant Jaiswal"}
+            </h1>
+            {p.title && (
+              <div style={{ fontSize: 14, color: "#2563eb", fontWeight: 600, marginTop: 4 }}>
+                {p.title}
+              </div>
+            )}
+            <div style={{ fontSize: 11, color: "#64748b", marginTop: 6, display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "4px 10px" }}>
+              {p.email && <span>{p.email}</span>}
+              {p.phone && <span>| &nbsp;{p.phone}</span>}
+              {p.linkedin && <span>| &nbsp;{p.linkedin}</span>}
+              {p.portfolio && <span>| &nbsp;{p.portfolio}</span>}
+            </div>
+            <div style={{ height: 2, background: "#2563eb", marginTop: 12 }} />
+          </header>
+
+          {/* Professional Summary */}
+          {content.summary && (
+            <section className="relative" style={{ marginBottom: 16 }}>
+              {renderAiHover("Professional Summary")}
+              <h2 style={{ fontSize: 13, fontWeight: 700, color: "#2563eb", textTransform: "uppercase", borderBottom: "1px solid #93c5fd", paddingBottom: 3, marginBottom: 8, letterSpacing: "0.05em" }}>
+                PROFESSIONAL SUMMARY
+              </h2>
+              <p style={{ margin: 0, color: "#334155", fontSize: 12.5 }} {...editProps((v) => handleTextEdit("summary", "", v))}>
+                {content.summary}
+              </p>
+            </section>
+          )}
+
+          {/* Work Experience */}
+          {content.experiences?.length > 0 && (
+            <section className="relative" style={{ marginBottom: 16 }}>
+              {renderAiHover("Work Experience")}
+              <h2 style={{ fontSize: 13, fontWeight: 700, color: "#2563eb", textTransform: "uppercase", borderBottom: "1px solid #93c5fd", paddingBottom: 3, marginBottom: 8, letterSpacing: "0.05em" }}>
+                WORK EXPERIENCE
+              </h2>
+              {content.experiences.map((e, expIdx) => (
+                <div key={expIdx} style={{ marginBottom: 12 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+                    <div>
+                      <strong style={{ color: "#0f172a", fontSize: 13.5 }}>{e.title} - {e.company}</strong>
+                    </div>
+                    <span style={{ fontSize: 12, color: "#64748b", fontWeight: 500 }}>
+                      {[e.startDate, e.current ? "Present" : e.endDate].filter(Boolean).join(" - ")}
+                    </span>
+                  </div>
+                  {e.location && <div style={{ fontSize: 11, color: "#64748b", marginBottom: 4 }}>{e.location}</div>}
+                  {e.bulletPoints?.length > 0 && (
+                    <ul style={{ margin: "4px 0 0 0", paddingLeft: 16, listStyleType: "none" }}>
+                      {e.bulletPoints.map((b, bulletIdx) => {
+                        const changeId = `exp-${expIdx}-b-${bulletIdx}`;
+                        const isRejected = rejectedSet.has(changeId);
+                        return (
+                          <li key={bulletIdx} style={{ marginBottom: 4, color: isRejected ? "#94a3b8" : "#334155", fontSize: 12.5 }} className="group/bullet">
+                            <span style={{ color: "#2563eb", marginRight: 6 }}>-</span>
+                            <span className={`p-0.5 rounded ${isRejected ? "line-through text-rose-500 opacity-60" : "bg-emerald-50 text-emerald-950 font-medium"}`} {...editProps((v) => handleBulletEdit(expIdx, bulletIdx, v))}>
+                              {b}
+                            </span>
+                            {renderAcceptReject(changeId)}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              ))}
+            </section>
+          )}
+
+          {/* Education */}
+          {content.education?.length > 0 && (
+            <section className="relative" style={{ marginBottom: 16 }}>
+              {renderAiHover("Education")}
+              <h2 style={{ fontSize: 13, fontWeight: 700, color: "#2563eb", textTransform: "uppercase", borderBottom: "1px solid #93c5fd", paddingBottom: 3, marginBottom: 8, letterSpacing: "0.05em" }}>
+                EDUCATION
+              </h2>
+              {content.education.map((e, idx) => (
+                <div key={idx} style={{ marginBottom: 6 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between" }}>
+                    <strong style={{ color: "#0f172a" }}>{e.degree} - {e.institution}</strong>
+                    <span style={{ fontSize: 12, color: "#64748b" }}>{e.graduationDate}</span>
+                  </div>
+                  {e.location && <div style={{ fontSize: 11, color: "#64748b" }}>{e.location}</div>}
+                </div>
+              ))}
+            </section>
+          )}
+
+          {/* Technical Skills */}
+          {hasSkills(content.skills) && (
+            <section className="relative" style={{ marginBottom: 16 }}>
+              {renderAiHover("Skills")}
+              <div style={{ fontSize: 12.5 }}>
+                <strong style={{ color: "#0f172a" }}>Technical: &nbsp;</strong>
+                <span style={{ color: "#334155" }}>
+                  {[...(content.skills.technical || []), ...(content.skills.tools || [])].join(", ")}
+                </span>
+              </div>
+            </section>
+          )}
+        </div>
+      );
+    }
+
+    // =========================================================================
+    // 3. SIDEBAR TWO-COLUMN TEMPLATE (fanzeyi cv template.pdf)
+    // =========================================================================
+    if (templateId === "sidebar") {
+      return (
+        <div
+          ref={ref}
+          className={`print-area bg-white text-slate-900 ${className ?? ""}`}
+          style={{
+            fontFamily: "'Inter', system-ui, sans-serif",
+            display: "grid",
+            gridTemplateColumns: "240px 1fr",
+            minHeight: "100%",
+            fontSize: 12.5,
+          }}
+        >
+          {/* Left Sidebar */}
+          <div style={{ background: "#f8fafc", borderRight: "1px solid #e2e8f0", padding: "32px 20px" }}>
+            <h1
+              style={{ fontSize: 22, fontWeight: 800, color: "#0f172a", marginBottom: 20, lineHeight: 1.2 }}
+              {...editProps((v) => handleTextEdit("personalInfo", "name", v))}
+            >
+              {p.name || "Zeyi Fan"}
+            </h1>
+
+            {/* About me */}
+            {content.summary && (
+              <div style={{ marginBottom: 20 }}>
+                <h3 style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", color: "#64748b", borderBottom: "1px solid #cbd5e1", paddingBottom: 2, marginBottom: 8 }}>
+                  About me
+                </h3>
+                <p style={{ fontSize: 11.5, color: "#475569", lineHeight: 1.4, margin: 0 }} {...editProps((v) => handleTextEdit("summary", "", v))}>
+                  {content.summary}
+                </p>
+              </div>
+            )}
+
+            {/* Contacts */}
+            <div style={{ marginBottom: 20 }}>
+              <h3 style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", color: "#64748b", borderBottom: "1px solid #cbd5e1", paddingBottom: 2, marginBottom: 8 }}>
+                Contacts
+              </h3>
+              <div style={{ fontSize: 11, color: "#334155", display: "grid", gap: 6 }}>
+                {p.phone && <div><strong style={{ color: "#64748b" }}>Phone</strong><br/>{p.phone}</div>}
+                {p.email && <div><strong style={{ color: "#64748b" }}>Email</strong><br/>{p.email}</div>}
+                {p.linkedin && <div><strong style={{ color: "#64748b" }}>LinkedIn</strong><br/>{p.linkedin}</div>}
+                {p.portfolio && <div><strong style={{ color: "#64748b" }}>Website</strong><br/>{p.portfolio}</div>}
+              </div>
+            </div>
+
+            {/* Skills Bars */}
+            {hasSkills(content.skills) && (
+              <div>
+                <h3 style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", color: "#64748b", borderBottom: "1px solid #cbd5e1", paddingBottom: 2, marginBottom: 8 }}>
+                  Skills
+                </h3>
+                <div style={{ display: "grid", gap: 8 }}>
+                  {[...(content.skills.technical || []), ...(content.skills.tools || [])].slice(0, 10).map((sk, idx) => (
+                    <div key={idx}>
+                      <div style={{ fontSize: 11, fontWeight: 600, color: "#334155", marginBottom: 2 }}>{sk}</div>
+                      <div style={{ height: 4, background: "#e2e8f0", borderRadius: 2, overflow: "hidden" }}>
+                        <div style={{ height: "100%", background: "#0f172a", width: `${85 - (idx * 5)}%`, borderRadius: 2 }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Right Main Content */}
+          <div style={{ padding: "32px 28px" }}>
+            {/* Education */}
+            {content.education?.length > 0 && (
+              <section className="relative" style={{ marginBottom: 20 }}>
+                {renderAiHover("Education")}
+                <h2 style={{ fontSize: 14, fontWeight: 700, color: "#334155", borderBottom: "1.5px solid #94a3b8", paddingBottom: 3, marginBottom: 10 }}>
+                  Education
+                </h2>
+                {content.education.map((e, idx) => (
+                  <div key={idx} style={{ marginBottom: 8 }}>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: "#0f172a" }}>{e.institution}</div>
+                    <div style={{ fontSize: 11.5, color: "#64748b" }}>{e.degree} {e.graduationDate && `| ${e.graduationDate}`}</div>
+                  </div>
+                ))}
+              </section>
+            )}
+
+            {/* Work Experience */}
+            {content.experiences?.length > 0 && (
+              <section className="relative" style={{ marginBottom: 20 }}>
+                {renderAiHover("Work Experience")}
+                <h2 style={{ fontSize: 14, fontWeight: 700, color: "#334155", borderBottom: "1.5px solid #94a3b8", paddingBottom: 3, marginBottom: 10 }}>
+                  Work Experience
+                </h2>
+                {content.experiences.map((e, expIdx) => (
+                  <div key={expIdx} style={{ marginBottom: 14 }}>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: "#0f172a" }}>{e.title}</div>
+                    <div style={{ fontSize: 11.5, color: "#64748b", marginBottom: 4 }}>
+                      {e.company} {e.location && `| ${e.location}`} | {[e.startDate, e.current ? "Present" : e.endDate].filter(Boolean).join(" - ")}
+                    </div>
+                    {e.bulletPoints?.length > 0 && (
+                      <ul style={{ margin: 0, paddingLeft: 16, listStyleType: "none" }}>
+                        {e.bulletPoints.map((b, bulletIdx) => {
+                          const changeId = `exp-${expIdx}-b-${bulletIdx}`;
+                          const isRejected = rejectedSet.has(changeId);
+                          return (
+                            <li key={bulletIdx} style={{ marginBottom: 3, color: isRejected ? "#94a3b8" : "#334155", fontSize: 12 }} className="group/bullet">
+                              <span style={{ color: "#64748b", marginRight: 6 }}>-</span>
+                              <span className={`p-0.5 rounded ${isRejected ? "line-through text-rose-500 opacity-60" : "bg-emerald-50 text-emerald-950 font-medium"}`} {...editProps((v) => handleBulletEdit(expIdx, bulletIdx, v))}>
+                                {b}
+                              </span>
+                              {renderAcceptReject(changeId)}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                ))}
+              </section>
+            )}
+
+            {/* Projects */}
+            {content.projects?.length > 0 && (
+              <section className="relative" style={{ marginBottom: 20 }}>
+                {renderAiHover("Projects")}
+                <h2 style={{ fontSize: 14, fontWeight: 700, color: "#334155", borderBottom: "1.5px solid #94a3b8", paddingBottom: 3, marginBottom: 10 }}>
+                  Projects
+                </h2>
+                {content.projects.map((pr, idx) => (
+                  <div key={idx} style={{ marginBottom: 10 }}>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a" }}>{pr.title}</div>
+                    {pr.description && <div style={{ fontSize: 11.5, color: "#475569", marginTop: 2 }}>{pr.description}</div>}
+                  </div>
+                ))}
+              </section>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    // =========================================================================
+    // 4. ICE MINIMAL ACADEMIC TEMPLATE (ice template 1.pdf)
+    // =========================================================================
+    if (templateId === "ice") {
+      return (
+        <div
+          ref={ref}
+          className={`print-area bg-white text-slate-900 ${className ?? ""}`}
+          style={{
+            fontFamily: "Georgia, 'Times New Roman', serif",
+            padding: "36px 44px",
+            minHeight: "100%",
+            fontSize: 12.5,
+            lineHeight: 1.45,
+          }}
+        >
+          {/* Header */}
+          <header style={{ marginBottom: 14 }}>
+            <h1
+              style={{ fontSize: 22, fontWeight: 700, color: "#000", margin: 0 }}
+              {...editProps((v) => handleTextEdit("personalInfo", "name", v))}
+            >
+              {p.name || "Tesla Zhang"}
+            </h1>
+            <div style={{ fontSize: 11, color: "#334155", marginTop: 4, display: "flex", flexWrap: "wrap", gap: "4px 12px" }}>
+              {p.email && <span>{p.email}</span>}
+              {p.portfolio && <span>• &nbsp;{p.portfolio}</span>}
+              {p.linkedin && <span>• &nbsp;{p.linkedin}</span>}
+            </div>
+            <div style={{ borderBottom: "1px solid #000", marginTop: 8 }} />
+          </header>
+
+          {/* Education */}
+          {content.education?.length > 0 && (
+            <section className="relative" style={{ marginBottom: 14 }}>
+              {renderAiHover("Education")}
+              <h2 style={{ fontSize: 13, fontWeight: 700, color: "#000", borderBottom: "1px solid #000", paddingBottom: 2, marginBottom: 6 }}>
+                Education
+              </h2>
+              {content.education.map((e, idx) => (
+                <div key={idx} style={{ marginBottom: 6 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between" }}>
+                    <div><strong>{e.degree}</strong> at <strong>{e.institution}</strong> {e.location && `, ${e.location}`}</div>
+                    <div style={{ fontSize: 11.5, color: "#475569" }}>{e.graduationDate}</div>
+                  </div>
+                </div>
+              ))}
+            </section>
+          )}
+
+          {/* Work Experience */}
+          {content.experiences?.length > 0 && (
+            <section className="relative" style={{ marginBottom: 14 }}>
+              {renderAiHover("Work Experience")}
+              <h2 style={{ fontSize: 13, fontWeight: 700, color: "#000", borderBottom: "1px solid #000", paddingBottom: 2, marginBottom: 6 }}>
+                Work Experience
+              </h2>
+              {content.experiences.map((e, expIdx) => (
+                <div key={expIdx} style={{ marginBottom: 8 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between" }}>
+                    <div><strong>{e.company}</strong>, {e.location || "Remote"}</div>
+                    <div style={{ fontSize: 11.5, color: "#475569" }}>{[e.startDate, e.current ? "Present" : e.endDate].filter(Boolean).join(" - ")}</div>
+                  </div>
+                  <div style={{ fontStyle: "italic", fontSize: 11.5, color: "#334155", marginBottom: 2 }}>{e.title}</div>
+                  {e.bulletPoints?.length > 0 && (
+                    <ul style={{ margin: 0, paddingLeft: 16, listStyleType: "disc" }}>
+                      {e.bulletPoints.map((b, bulletIdx) => {
+                        const changeId = `exp-${expIdx}-b-${bulletIdx}`;
+                        const isRejected = rejectedSet.has(changeId);
+                        return (
+                          <li key={bulletIdx} style={{ marginBottom: 2, color: isRejected ? "#94a3b8" : "#1e293b", fontSize: 12 }} className="group/bullet">
+                            <span className={`p-0.5 rounded ${isRejected ? "line-through text-rose-500 opacity-60" : "bg-emerald-50 text-emerald-950 font-medium"}`} {...editProps((v) => handleBulletEdit(expIdx, bulletIdx, v))}>
+                              {b}
+                            </span>
+                            {renderAcceptReject(changeId)}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              ))}
+            </section>
+          )}
+
+          {/* Skills */}
+          {hasSkills(content.skills) && (
+            <section className="relative" style={{ marginBottom: 14 }}>
+              {renderAiHover("Skills")}
+              <h2 style={{ fontSize: 13, fontWeight: 700, color: "#000", borderBottom: "1px solid #000", paddingBottom: 2, marginBottom: 6 }}>
+                Skills
+              </h2>
+              <ul style={{ margin: 0, paddingLeft: 16, listStyleType: "disc", fontSize: 12 }}>
+                {content.skills.technical?.length > 0 && <li><strong>Programming &amp; Technical:</strong> {content.skills.technical.join(", ")}</li>}
+                {content.skills.tools?.length > 0 && <li><strong>Tools &amp; Platforms:</strong> {content.skills.tools.join(", ")}</li>}
+                {content.skills.soft?.length > 0 && <li><strong>Soft Skills:</strong> {content.skills.soft.join(", ")}</li>}
+              </ul>
+            </section>
+          )}
+        </div>
+      );
+    }
+
+    // =========================================================================
+    // 5. SCIMICS RESEARCH BOLD TEMPLATE (scimics template.pdf)
+    // =========================================================================
+    return (
+      <div
+        ref={ref}
+        className={`print-area bg-white text-slate-900 ${className ?? ""}`}
+        style={{
+          fontFamily: "'Inter', Arial, sans-serif",
+          padding: "36px 44px",
+          minHeight: "100%",
+          fontSize: 12.5,
+          lineHeight: 1.45,
+        }}
+      >
+        {/* Header */}
+        <header style={{ textAlign: "center", marginBottom: 14 }}>
+          <h1
+            style={{ fontSize: 24, fontWeight: 900, color: "#000", textTransform: "uppercase", margin: 0, letterSpacing: "0.05em" }}
+            {...editProps((v) => handleTextEdit("personalInfo", "name", v))}
+          >
+            {p.name || "NAME, PHD"}
+          </h1>
+          <div style={{ borderBottom: "1.5px solid #000", marginTop: 6, marginBottom: 6 }} />
+          <div style={{ fontSize: 11, color: "#1e293b", display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "4px 12px" }}>
+            {p.location && <span>{p.location}</span>}
+            {p.phone && <span>| &nbsp;{p.phone}</span>}
+            {p.email && <span>| &nbsp;{p.email}</span>}
+            {p.linkedin && <span>| &nbsp;{p.linkedin}</span>}
+          </div>
+        </header>
+
+        {/* Summary */}
+        {content.summary && (
+          <section className="relative" style={{ marginBottom: 14 }}>
+            {renderAiHover("Summary")}
+            <h2 style={{ fontSize: 12.5, fontWeight: 900, textTransform: "uppercase", borderBottom: "1.5px solid #000", paddingBottom: 2, marginBottom: 6 }}>
+              SUMMARY
+            </h2>
+            <ul style={{ margin: 0, paddingLeft: 16, listStyleType: "disc", fontSize: 12 }}>
+              <li>{content.summary}</li>
+            </ul>
+          </section>
+        )}
+
+        {/* Technical Skills */}
+        {hasSkills(content.skills) && (
+          <section className="relative" style={{ marginBottom: 14 }}>
+            {renderAiHover("Technical Skills")}
+            <h2 style={{ fontSize: 12.5, fontWeight: 900, textTransform: "uppercase", borderBottom: "1.5px solid #000", paddingBottom: 2, marginBottom: 6 }}>
+              TECHNICAL SKILLS
+            </h2>
+            <ul style={{ margin: 0, paddingLeft: 16, listStyleType: "disc", fontSize: 12 }}>
+              {content.skills.technical?.length > 0 && (
+                <li><strong>Technical:</strong> {content.skills.technical.join(", ")}</li>
+              )}
+              {content.skills.tools?.length > 0 && (
+                <li><strong>Tools &amp; Software:</strong> {content.skills.tools.join(", ")}</li>
+              )}
+            </ul>
+          </section>
+        )}
+
+        {/* Research / Work Experience */}
+        {content.experiences?.length > 0 && (
+          <section className="relative" style={{ marginBottom: 14 }}>
+            {renderAiHover("Research Experience")}
+            <h2 style={{ fontSize: 12.5, fontWeight: 900, textTransform: "uppercase", borderBottom: "1.5px solid #000", paddingBottom: 2, marginBottom: 6 }}>
+              RESEARCH EXPERIENCE
+            </h2>
+            {content.experiences.map((e, expIdx) => (
+              <div key={expIdx} style={{ marginBottom: 10 }}>
+                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                  <strong style={{ fontSize: 13 }}>{e.company}</strong>
+                  <span style={{ fontSize: 12, fontWeight: 700 }}>{e.location}</span>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", fontStyle: "italic", fontSize: 12, color: "#334155", marginBottom: 3 }}>
+                  <span>{e.title}</span>
+                  <span>{[e.startDate, e.current ? "present" : e.endDate].filter(Boolean).join(" to ")}</span>
+                </div>
+                {e.bulletPoints?.length > 0 && (
+                  <ul style={{ margin: 0, paddingLeft: 16, listStyleType: "disc" }}>
+                    {e.bulletPoints.map((b, bulletIdx) => {
+                      const changeId = `exp-${expIdx}-b-${bulletIdx}`;
+                      const isRejected = rejectedSet.has(changeId);
+                      return (
+                        <li key={bulletIdx} style={{ marginBottom: 2, color: isRejected ? "#94a3b8" : "#1e293b", fontSize: 12 }} className="group/bullet">
+                          <span className={`p-0.5 rounded ${isRejected ? "line-through text-rose-500 opacity-60" : "bg-emerald-50 text-emerald-950 font-medium"}`} {...editProps((v) => handleBulletEdit(expIdx, bulletIdx, v))}>
+                            {b}
+                          </span>
+                          {renderAcceptReject(changeId)}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            ))}
+          </section>
+        )}
+
+        {/* Education */}
+        {content.education?.length > 0 && (
+          <section className="relative" style={{ marginBottom: 14 }}>
+            {renderAiHover("Education")}
+            <h2 style={{ fontSize: 12.5, fontWeight: 900, textTransform: "uppercase", borderBottom: "1.5px solid #000", paddingBottom: 2, marginBottom: 6 }}>
+              EDUCATION
+            </h2>
+            <ul style={{ margin: 0, paddingLeft: 16, listStyleType: "disc", fontSize: 12 }}>
+              {content.education.map((e, idx) => (
+                <li key={idx}>
+                  <strong>{e.degree}</strong>, {e.institution}{e.graduationDate && `, ${e.graduationDate}`}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+    );
+  }
+);
+
+function hasSkills(s: Skills | undefined): boolean {
+  if (!s) return false;
+  return (
+    (s.technical?.length ?? 0) > 0 ||
+    (s.tools?.length ?? 0) > 0 ||
+    (s.soft?.length ?? 0) > 0 ||
+    (s.languages?.length ?? 0) > 0
+  );
+}

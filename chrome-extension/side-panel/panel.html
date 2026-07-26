@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Resumate Assistant</title>
+  <link rel="stylesheet" href="panel.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Header -->
+    <header class="header">
+      <div class="header-brand">
+        <div class="logo">R</div>
+        <h1>Resumate</h1>
+      </div>
+      <div class="header-actions">
+        <button id="help-btn" class="icon-btn" title="Help">?</button>
+        <button id="settings-btn" class="icon-btn" title="Settings">⚙</button>
+      </div>
+    </header>
+
+    <!-- Page status bar -->
+    <div class="status-bar" id="status-bar">
+      <span class="status-dot" id="status-dot"></span>
+      <span id="status-text">Checking page…</span>
+    </div>
+
+    <!-- Auth gate -->
+    <div id="auth-gate" class="auth-gate hidden">
+      <div class="auth-card">
+        <div class="auth-icon">🔐</div>
+        <h2>Sign in required</h2>
+        <p>Open the Resumate dashboard and sign in to use the assistant.</p>
+        <a href="http://localhost:3000" target="_blank" class="btn btn-primary">
+          Open Dashboard
+        </a>
+        <button id="retry-auth" class="btn btn-ghost">I've signed in</button>
+      </div>
+    </div>
+
+    <!-- No job detected -->
+    <div id="no-job" class="no-job hidden">
+      <div class="no-job-icon">📄</div>
+      <h2>No job detected</h2>
+      <p id="no-job-text">Navigate to a job posting page and the assistant will activate automatically.</p>
+      <button id="manual-extract" class="btn btn-primary">Extract from this page</button>
+    </div>
+
+    <!-- Main content -->
+    <main id="main-content" class="main-content hidden">
+      <!-- Job header -->
+      <div class="job-header">
+        <h2 id="job-title" class="job-title">—</h2>
+        <p id="job-company" class="job-company">—</p>
+        <p id="job-meta" class="job-meta"></p>
+      </div>
+
+      <!-- Keyword Match Gauge -->
+      <div class="match-section">
+        <div class="match-gauge-container">
+          <svg class="match-gauge" viewBox="0 0 120 120">
+            <circle class="gauge-bg" cx="60" cy="60" r="52" />
+            <circle class="gauge-fill" id="gauge-fill" cx="60" cy="60" r="52" />
+          </svg>
+          <div class="gauge-text">
+            <span class="gauge-value" id="gauge-value">—</span>
+            <span class="gauge-label" id="gauge-label">Match</span>
+          </div>
+        </div>
+        <p class="match-description" id="match-description">
+          Analyze this job to see your keyword match score.
+        </p>
+        <button id="analyze-btn" class="btn btn-primary btn-block">Analyze Job</button>
+      </div>
+
+      <!-- Analysis results (hidden until analyzed) -->
+      <div id="analysis-results" class="analysis-results hidden">
+
+        <!-- Skills -->
+        <div class="info-section" id="skills-section">
+          <h3 class="section-title">
+            <span class="section-icon">✓</span>
+            Skills Matched
+          </h3>
+          <div id="skills-list" class="skills-list"></div>
+        </div>
+
+        <!-- Key Highlights -->
+        <div class="info-section" id="highlights-section">
+          <h3 class="section-title">
+            <span class="section-icon">★</span>
+            Key Highlights
+          </h3>
+          <div id="highlights-list" class="highlights-list"></div>
+        </div>
+
+        <!-- Qualifications -->
+        <div class="info-section" id="qualifications-section">
+          <h3 class="section-title">
+            <span class="section-icon">🎓</span>
+            Qualifications
+          </h3>
+          <div id="qualifications-list" class="qualifications-list"></div>
+        </div>
+
+        <!-- Missing Keywords -->
+        <div class="info-section" id="missing-section">
+          <h3 class="section-title">
+            <span class="section-icon">⚠</span>
+            Missing Keywords
+          </h3>
+          <div id="missing-list" class="missing-list"></div>
+        </div>
+
+        <!-- Suggestions -->
+        <div class="info-section" id="suggestions-section">
+          <h3 class="section-title">
+            <span class="section-icon">💡</span>
+            Suggestions
+          </h3>
+          <div id="suggestions-list" class="suggestions-list"></div>
+        </div>
+      </div>
+
+      <!-- Action buttons (always visible when job detected) -->
+      <div class="action-bar" id="action-bar">
+        <button class="btn btn-ghost btn-sm" id="enter-manually" title="Edit job details">
+          ✏️ <span>Manual</span>
+        </button>
+        <button class="btn btn-ghost btn-sm" id="mark-applied" title="Mark as applied">
+          ✓ <span>Applied</span>
+        </button>
+        <button class="btn btn-primary btn-sm" id="tailor-btn">
+          ✨ <span>Tailor Resume</span>
+        </button>
+        <button class="btn btn-ghost btn-sm" id="cover-letter-btn">
+          ✉️ <span>Cover Letter</span>
+        </button>
+        <button class="btn btn-ghost btn-sm" id="reload-btn" title="Reload job details">
+          🔄 <span>Reload</span>
+        </button>
+      </div>
+
+      <!-- Loading overlay -->
+      <div id="loading-overlay" class="loading-overlay hidden">
+        <div class="spinner"></div>
+        <p id="loading-text">Analyzing…</p>
+      </div>
+    </main>
+  </div>
+
+  <!-- Tailor Dialog -->
+  <div id="tailor-dialog" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Tailored Resume</h2>
+        <button class="modal-close" id="tailor-close">×</button>
+      </div>
+      <div class="modal-body" id="tailor-body"></div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" id="export-docx">Download DOCX</button>
+        <button class="btn btn-ghost" id="regenerate-tailor">Regenerate</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cover Letter Dialog -->
+  <div id="cover-dialog" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Cover Letter</h2>
+        <button class="modal-close" id="cover-close">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="cl-controls">
+          <select id="cl-tone" class="select">
+            <option value="professional">Professional</option>
+            <option value="conversational">Conversational</option>
+            <option value="enthusiastic">Enthusiastic</option>
+          </select>
+          <select id="cl-length" class="select">
+            <option value="short">Short</option>
+            <option value="medium" selected>Medium</option>
+            <option value="long">Long</option>
+          </select>
+          <select id="cl-template" class="select">
+            <option value="classic">Classic</option>
+            <option value="modern">Modern</option>
+            <option value="narrative">Narrative</option>
+            <option value="concise">Concise</option>
+          </select>
+          <button class="btn btn-primary btn-sm" id="generate-cl">Generate</button>
+        </div>
+        <textarea id="cl-text" class="cl-textarea" rows="16" placeholder="Your cover letter will appear here…"></textarea>
+        <div class="cl-footer">
+          <span id="cl-word-count" class="word-count">0 words</span>
+          <button class="btn btn-ghost btn-sm" id="cl-copy">Copy</button>
+          <button class="btn btn-primary btn-sm" id="cl-download">Download</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="panel.js"></script>
+</body>
+</html>

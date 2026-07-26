@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Resumate</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="popup">
+    <!-- Brand header -->
+    <div class="brand">
+      <div class="logo">R</div>
+      <div>
+        <h1>Resumate</h1>
+        <p>AI Career Companion</p>
+      </div>
+    </div>
+
+    <!-- Status -->
+    <div id="status" class="status">
+      <div class="status-indicator" id="status-dot"></div>
+      <div>
+        <p id="status-text" class="status-text">Checking page…</p>
+        <p id="status-sub" class="status-sub"></p>
+      </div>
+    </div>
+
+    <!-- Auth state -->
+    <div id="auth-section" class="auth-section">
+      <div id="auth-loading" class="auth-loading">Checking session…</div>
+      <div id="auth-logged-out" class="auth-logged-out hidden">
+        <p class="auth-msg">You're not signed in.</p>
+        <a href="http://localhost:3000" target="_blank" class="btn btn-primary">
+          Open Dashboard to Sign In
+        </a>
+      </div>
+      <div id="auth-logged-in" class="auth-logged-in hidden">
+        <p class="auth-user">
+          Signed in as <strong id="user-email">—</strong>
+        </p>
+      </div>
+    </div>
+
+    <!-- Quick stats -->
+    <div id="quick-stats" class="quick-stats hidden">
+      <div class="stat">
+        <span class="stat-value" id="stat-apps">0</span>
+        <span class="stat-label">Applications</span>
+      </div>
+      <div class="stat">
+        <span class="stat-value" id="stat-score">0%</span>
+        <span class="stat-label">Avg Score</span>
+      </div>
+      <div class="stat">
+        <span class="stat-value" id="stat-deadlines">0</span>
+        <span class="stat-label">Deadlines</span>
+      </div>
+    </div>
+
+    <!-- Actions -->
+    <div class="actions">
+      <button id="open-panel" class="btn btn-primary btn-block">
+        Open Side Panel
+      </button>
+      <button id="open-dashboard" class="btn btn-ghost btn-block">
+        Open Dashboard
+      </button>
+    </div>
+
+    <footer class="footer">
+      <span>Press <kbd>?</kbd> in dashboard for shortcuts</span>
+    </footer>
+  </div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
