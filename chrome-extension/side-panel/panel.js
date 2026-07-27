@@ -107,9 +107,6 @@ function renderJob(job) {
     job.location,
     job.platform !== "generic" ? job.platform : "",
   ].filter(Boolean).join(" • ");
-
-  const compName = job.company || "Target Company";
-  fetchCompanyIntelligence(compName, job.jobTitle || "Open Role", job.description || "");
 }
 
 // ---- Analyze ----
