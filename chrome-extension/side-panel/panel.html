@@ -74,6 +74,177 @@
         <button id="analyze-btn" class="btn btn-primary btn-block">Analyze Job</button>
       </div>
 
+      <!-- 🏢 AI Company Intelligence Section -->
+      <div id="company-intelligence-section" class="ci-container">
+        <div class="ci-header" id="ci-header">
+          <div class="ci-title-group">
+            <span class="ci-icon">🏢</span>
+            <h3 class="ci-title">AI Company Intelligence</h3>
+          </div>
+          <div class="ci-header-actions">
+            <span id="ci-status-badge" class="ci-status-badge">Auto</span>
+            <button id="ci-toggle-btn" class="ci-toggle-btn" aria-label="Toggle section">▼</button>
+          </div>
+        </div>
+
+        <div id="ci-body" class="ci-body">
+          <!-- Animated Multi-Step Progress Checklist -->
+          <div id="ci-skeleton" class="ci-skeleton">
+            <div class="ci-loading-title">🏢 Researching company…</div>
+            <div class="ci-progress-steps">
+              <div id="step-profile" class="step-item"><span class="step-icon">⚪</span> Analysing company profile</div>
+              <div id="step-careers" class="step-item"><span class="step-icon">⚪</span> Finding careers page</div>
+              <div id="step-hiring" class="step-item"><span class="step-icon">⚪</span> Analysing hiring trends</div>
+              <div id="step-tech" class="step-item"><span class="step-icon">⚪</span> Detecting technology stack</div>
+              <div id="step-summary" class="step-item"><span class="step-icon">⚪</span> Generating AI summary</div>
+            </div>
+          </div>
+
+          <!-- Real Content -->
+          <div id="ci-content" class="ci-content hidden">
+            <!-- "Should I Apply?" Recommendation Top Card -->
+            <div class="ci-card ci-recommendation-card" id="ci-recommendation-card">
+              <div class="recommendation-header">
+                <span class="rec-label">💡 Should I Apply?</span>
+                <span id="rec-badge" class="rec-badge">Good Fit</span>
+              </div>
+              <h4 id="rec-headline" class="rec-headline">Loading verdict…</h4>
+              <p id="rec-explanation" class="rec-explanation"></p>
+              <div id="ci-data-confidence" class="ci-data-confidence">🟢 High Confidence • Verified Data</div>
+            </div>
+
+            <!-- Profile Info Card -->
+            <div class="ci-card">
+              <div class="ci-card-header">
+                <h4 class="ci-card-title">🏢 Company Profile</h4>
+                <span class="tag-public">Public Data</span>
+              </div>
+              <div class="ci-profile-grid">
+                <div class="profile-item"><span class="label">Industry</span><span id="ci-industry" class="value">—</span></div>
+                <div class="profile-item"><span class="label">Size</span><span id="ci-size" class="value">—</span></div>
+                <div class="profile-item"><span class="label">HQ</span><span id="ci-hq" class="value">—</span></div>
+                <div class="profile-item"><span class="label">Founded</span><span id="ci-founded" class="value">—</span></div>
+                <div class="profile-item"><span class="label">Ownership</span><span id="ci-ownership" class="value">—</span></div>
+                <div class="profile-item"><span class="label">Hiring Status</span><span id="ci-hiring-status" class="value badge-green">—</span></div>
+              </div>
+            </div>
+
+            <!-- AI Summary Card -->
+            <div class="ci-card">
+              <div class="ci-card-header">
+                <h4 class="ci-card-title">✨ AI Company Summary</h4>
+                <span class="tag-ai">AI Insight</span>
+              </div>
+              <p id="ci-summary-overview" class="ci-text"></p>
+              <div class="ci-subfield">
+                <strong>Main Products:</strong> <span id="ci-summary-products"></span>
+              </div>
+              <div class="ci-subfield">
+                <strong>Culture & Philosophy:</strong> <span id="ci-summary-culture"></span>
+              </div>
+            </div>
+
+            <!-- Application Confidence Card -->
+            <div class="ci-card">
+              <div class="ci-card-header">
+                <div class="confidence-header-title">
+                  <h4 class="ci-card-title">🎯 Application Confidence</h4>
+                  <span class="tag-ai">AI Insight</span>
+                </div>
+                <span id="ci-confidence-score" class="confidence-score">0%</span>
+              </div>
+              <div class="confidence-bar-bg">
+                <div id="ci-confidence-bar" class="confidence-bar-fill" style="width: 0%;"></div>
+              </div>
+              <div id="ci-confidence-reasons" class="confidence-reasons"></div>
+            </div>
+
+            <!-- Hiring Insights Card -->
+            <div class="ci-card">
+              <div class="ci-card-header">
+                <h4 class="ci-card-title">📈 Hiring Insights</h4>
+                <span class="tag-public">Public Data</span>
+              </div>
+              <p class="ci-text"><strong>Trend:</strong> <span id="ci-hiring-trend"></span></p>
+              <p class="ci-text"><strong>Remote Policy:</strong> <span id="ci-hiring-remote"></span></p>
+              <p class="ci-text"><strong>Departments Hiring:</strong> <span id="ci-hiring-depts"></span></p>
+            </div>
+
+            <!-- Tech Stack Detection -->
+            <div class="ci-card">
+              <div class="ci-card-header">
+                <h4 class="ci-card-title">⚡ Detected Tech Stack</h4>
+                <span class="tag-public">Public Data</span>
+              </div>
+              <div id="ci-tech-chips" class="tech-chips-container"></div>
+            </div>
+
+            <!-- Career Insights -->
+            <div class="ci-card">
+              <div class="ci-card-header">
+                <h4 class="ci-card-title">💼 Career Insights</h4>
+                <span class="tag-ai">AI Insight</span>
+              </div>
+              <p id="ci-career-why" class="ci-text"></p>
+              <div class="pro-con-grid">
+                <div class="pro-box">
+                  <h5>✓ Advantages</h5>
+                  <ul id="ci-career-pros"></ul>
+                </div>
+                <div class="con-box">
+                  <h5>⚠️ Considerations</h5>
+                  <ul id="ci-career-cons"></ul>
+                </div>
+              </div>
+              <div class="ci-subfield">
+                <strong>Best Suited For:</strong> <span id="ci-career-bestfor"></span>
+              </div>
+            </div>
+
+            <!-- Recent News -->
+            <div class="ci-card">
+              <div class="ci-card-header">
+                <h4 class="ci-card-title">📰 Recent Developments</h4>
+                <span class="tag-public">Public Data</span>
+              </div>
+              <div id="ci-news-list" class="news-list"></div>
+            </div>
+
+            <!-- Quick Company Links Section -->
+            <div class="ci-card ci-links-card">
+              <div class="ci-card-header">
+                <h4 class="ci-card-title">🔗 Quick Company Links</h4>
+                <span class="tag-public">Public Links</span>
+              </div>
+              <p class="ci-hint-text">Direct navigation links to official pages & directories (no review scraping).</p>
+              <div class="quick-links-grid">
+                <a id="link-website" href="#" target="_blank" rel="noopener noreferrer" class="quick-link-btn">🌐 Website</a>
+                <a id="link-careers" href="#" target="_blank" rel="noopener noreferrer" class="quick-link-btn">💼 Careers</a>
+                <a id="link-linkedin" href="#" target="_blank" rel="noopener noreferrer" class="quick-link-btn">💙 LinkedIn</a>
+                <a id="link-glassdoor" href="#" target="_blank" rel="noopener noreferrer" class="quick-link-btn">⭐ Glassdoor</a>
+                <a id="link-ambitionbox" href="#" target="_blank" rel="noopener noreferrer" class="quick-link-btn">🏆 AmbitionBox</a>
+                <a id="link-indeed" href="#" target="_blank" rel="noopener noreferrer" class="quick-link-btn">💰 Indeed</a>
+                <a id="link-levelsfyi" href="#" target="_blank" rel="noopener noreferrer" class="quick-link-btn">📈 Levels.fyi</a>
+                <a id="link-crunchbase" href="#" target="_blank" rel="noopener noreferrer" class="quick-link-btn">📚 Crunchbase</a>
+              </div>
+            </div>
+
+            <!-- Company Research Report PDF Action Button -->
+            <div class="ci-actions-card">
+              <button id="ci-download-report-btn" class="btn btn-secondary btn-block">
+                📄 Download PDF Research Report
+              </button>
+            </div>
+
+            <!-- Data Freshness Footer -->
+            <div id="ci-footer" class="ci-footer-text">
+              Last updated: <span id="ci-last-updated">—</span> | Sources: Official Website, Public Company Info, AI Analysis
+            </div>
+
+          </div>
+        </div>
+      </div>
+
       <!-- Analysis results (hidden until analyzed) -->
       <div id="analysis-results" class="analysis-results hidden">
 
@@ -120,6 +291,177 @@
             Suggestions
           </h3>
           <div id="suggestions-list" class="suggestions-list"></div>
+        </div>
+      </div>
+
+      <!-- 🏢 AI Company Intelligence Section -->
+      <div id="company-intelligence-section" class="ci-container hidden">
+        <div class="ci-header" id="ci-header">
+          <div class="ci-title-group">
+            <span class="ci-icon">🏢</span>
+            <h3 class="ci-title">AI Company Intelligence</h3>
+          </div>
+          <div class="ci-header-actions">
+            <span id="ci-status-badge" class="ci-status-badge">Auto</span>
+            <button id="ci-toggle-btn" class="ci-toggle-btn" aria-label="Toggle section">▼</button>
+          </div>
+        </div>
+
+        <div id="ci-body" class="ci-body">
+          <!-- Animated Multi-Step Progress Checklist -->
+          <div id="ci-skeleton" class="ci-skeleton">
+            <div class="ci-loading-title">🏢 Researching company…</div>
+            <div class="ci-progress-steps">
+              <div id="step-profile" class="step-item"><span class="step-icon">⚪</span> Analysing company profile</div>
+              <div id="step-careers" class="step-item"><span class="step-icon">⚪</span> Finding careers page</div>
+              <div id="step-hiring" class="step-item"><span class="step-icon">⚪</span> Analysing hiring trends</div>
+              <div id="step-tech" class="step-item"><span class="step-icon">⚪</span> Detecting technology stack</div>
+              <div id="step-summary" class="step-item"><span class="step-icon">⚪</span> Generating AI summary</div>
+            </div>
+          </div>
+
+          <!-- Real Content -->
+          <div id="ci-content" class="ci-content hidden">
+            <!-- "Should I Apply?" Recommendation Top Card -->
+            <div class="ci-card ci-recommendation-card" id="ci-recommendation-card">
+              <div class="recommendation-header">
+                <span class="rec-label">💡 Should I Apply?</span>
+                <span id="rec-badge" class="rec-badge">Good Fit</span>
+              </div>
+              <h4 id="rec-headline" class="rec-headline">Loading verdict…</h4>
+              <p id="rec-explanation" class="rec-explanation"></p>
+              <div id="ci-data-confidence" class="ci-data-confidence">🟢 High Confidence • Verified Data</div>
+            </div>
+
+            <!-- Profile Info Card -->
+            <div class="ci-card">
+              <div class="ci-card-header">
+                <h4 class="ci-card-title">🏢 Company Profile</h4>
+                <span class="tag-public">Public Data</span>
+              </div>
+              <div class="ci-profile-grid">
+                <div class="profile-item"><span class="label">Industry</span><span id="ci-industry" class="value">—</span></div>
+                <div class="profile-item"><span class="label">Size</span><span id="ci-size" class="value">—</span></div>
+                <div class="profile-item"><span class="label">HQ</span><span id="ci-hq" class="value">—</span></div>
+                <div class="profile-item"><span class="label">Founded</span><span id="ci-founded" class="value">—</span></div>
+                <div class="profile-item"><span class="label">Ownership</span><span id="ci-ownership" class="value">—</span></div>
+                <div class="profile-item"><span class="label">Hiring Status</span><span id="ci-hiring-status" class="value badge-green">—</span></div>
+              </div>
+            </div>
+
+            <!-- AI Summary Card -->
+            <div class="ci-card">
+              <div class="ci-card-header">
+                <h4 class="ci-card-title">✨ AI Company Summary</h4>
+                <span class="tag-ai">AI Insight</span>
+              </div>
+              <p id="ci-summary-overview" class="ci-text"></p>
+              <div class="ci-subfield">
+                <strong>Main Products:</strong> <span id="ci-summary-products"></span>
+              </div>
+              <div class="ci-subfield">
+                <strong>Culture & Philosophy:</strong> <span id="ci-summary-culture"></span>
+              </div>
+            </div>
+
+            <!-- Application Confidence Card -->
+            <div class="ci-card">
+              <div class="ci-card-header">
+                <div class="confidence-header-title">
+                  <h4 class="ci-card-title">🎯 Application Confidence</h4>
+                  <span class="tag-ai">AI Insight</span>
+                </div>
+                <span id="ci-confidence-score" class="confidence-score">0%</span>
+              </div>
+              <div class="confidence-bar-bg">
+                <div id="ci-confidence-bar" class="confidence-bar-fill" style="width: 0%;"></div>
+              </div>
+              <div id="ci-confidence-reasons" class="confidence-reasons"></div>
+            </div>
+
+            <!-- Hiring Insights Card -->
+            <div class="ci-card">
+              <div class="ci-card-header">
+                <h4 class="ci-card-title">📈 Hiring Insights</h4>
+                <span class="tag-public">Public Data</span>
+              </div>
+              <p class="ci-text"><strong>Trend:</strong> <span id="ci-hiring-trend"></span></p>
+              <p class="ci-text"><strong>Remote Policy:</strong> <span id="ci-hiring-remote"></span></p>
+              <p class="ci-text"><strong>Departments Hiring:</strong> <span id="ci-hiring-depts"></span></p>
+            </div>
+
+            <!-- Tech Stack Detection -->
+            <div class="ci-card">
+              <div class="ci-card-header">
+                <h4 class="ci-card-title">⚡ Detected Tech Stack</h4>
+                <span class="tag-public">Public Data</span>
+              </div>
+              <div id="ci-tech-chips" class="tech-chips-container"></div>
+            </div>
+
+            <!-- Career Insights -->
+            <div class="ci-card">
+              <div class="ci-card-header">
+                <h4 class="ci-card-title">💼 Career Insights</h4>
+                <span class="tag-ai">AI Insight</span>
+              </div>
+              <p id="ci-career-why" class="ci-text"></p>
+              <div class="pro-con-grid">
+                <div class="pro-box">
+                  <h5>✓ Advantages</h5>
+                  <ul id="ci-career-pros"></ul>
+                </div>
+                <div class="con-box">
+                  <h5>⚠️ Considerations</h5>
+                  <ul id="ci-career-cons"></ul>
+                </div>
+              </div>
+              <div class="ci-subfield">
+                <strong>Best Suited For:</strong> <span id="ci-career-bestfor"></span>
+              </div>
+            </div>
+
+            <!-- Recent News -->
+            <div class="ci-card">
+              <div class="ci-card-header">
+                <h4 class="ci-card-title">📰 Recent Developments</h4>
+                <span class="tag-public">Public Data</span>
+              </div>
+              <div id="ci-news-list" class="news-list"></div>
+            </div>
+
+            <!-- Quick Company Links Section -->
+            <div class="ci-card ci-links-card">
+              <div class="ci-card-header">
+                <h4 class="ci-card-title">🔗 Quick Company Links</h4>
+                <span class="tag-public">Public Links</span>
+              </div>
+              <p class="ci-hint-text">Direct navigation links to official pages & directories (no review scraping).</p>
+              <div class="quick-links-grid">
+                <a id="link-website" href="#" target="_blank" rel="noopener noreferrer" class="quick-link-btn">🌐 Website</a>
+                <a id="link-careers" href="#" target="_blank" rel="noopener noreferrer" class="quick-link-btn">💼 Careers</a>
+                <a id="link-linkedin" href="#" target="_blank" rel="noopener noreferrer" class="quick-link-btn">💙 LinkedIn</a>
+                <a id="link-glassdoor" href="#" target="_blank" rel="noopener noreferrer" class="quick-link-btn">⭐ Glassdoor</a>
+                <a id="link-ambitionbox" href="#" target="_blank" rel="noopener noreferrer" class="quick-link-btn">🏆 AmbitionBox</a>
+                <a id="link-indeed" href="#" target="_blank" rel="noopener noreferrer" class="quick-link-btn">💰 Indeed</a>
+                <a id="link-levelsfyi" href="#" target="_blank" rel="noopener noreferrer" class="quick-link-btn">📈 Levels.fyi</a>
+                <a id="link-crunchbase" href="#" target="_blank" rel="noopener noreferrer" class="quick-link-btn">📚 Crunchbase</a>
+              </div>
+            </div>
+
+            <!-- Company Research Report PDF Action Button -->
+            <div class="ci-actions-card">
+              <button id="ci-download-report-btn" class="btn btn-secondary btn-block">
+                📄 Download PDF Research Report
+              </button>
+            </div>
+
+            <!-- Data Freshness Footer -->
+            <div id="ci-footer" class="ci-footer-text">
+              Last updated: <span id="ci-last-updated">—</span> | Sources: Official Website, Public Company Info, AI Analysis
+            </div>
+
+          </div>
         </div>
       </div>
 

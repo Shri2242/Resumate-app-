@@ -275,3 +275,112 @@ export const EMPTY_SKILLS: Skills = {
   languages: [],
   tools: [],
 };
+
+// ---- AI Company Intelligence ----
+
+export type FitRecommendationBadge = "Strong Fit" | "Good Fit" | "Proceed with Caution";
+
+export interface CompanyRecommendation {
+  badge: FitRecommendationBadge;
+  headline: string;
+  explanation: string;
+}
+
+export interface CompanyProfileInfo {
+  name: string;
+  logo?: string;
+  industry: string;
+  size: string;
+  founded: string;
+  headquarters: string;
+  ownership: string;
+  website: string;
+  careers: string;
+  linkedin: string;
+  description: string;
+  hiringStatus: string;
+}
+
+export interface CompanyAISummary {
+  overview: string;
+  products: string;
+  industryPosition: string;
+  growth: string;
+  culture: string;
+  hiringFocus: string;
+}
+
+export interface HiringInsightsInfo {
+  status: string;
+  trend: string;
+  departments: string[];
+  locations: string[];
+  remotePolicy: string;
+  growthPercentage: string;
+}
+
+export interface CompanyNewsItem {
+  type: string;
+  title: string;
+  summary: string;
+  date?: string;
+}
+
+export interface CareerInsightsInfo {
+  whyApply: string;
+  advantages: string[];
+  challenges: string[];
+  bestFor: string;
+  notBestFor: string;
+  growthPotential: string;
+}
+
+export interface ConfidenceReason {
+  factor: string;
+  score: number;
+  explanation: string;
+}
+
+export interface ApplicationConfidenceInfo {
+  score: number;
+  label: string;
+  reasons: ConfidenceReason[];
+}
+
+export interface QuickCompanyLinksInfo {
+  website: string;
+  careers: string;
+  linkedin: string;
+  glassdoor: string;
+  ambitionbox: string;
+  indeed: string;
+  levelsfyi: string;
+  crunchbase: string;
+}
+
+export interface DataConfidenceInfo {
+  level: "High" | "Medium";
+  label: string;
+  sources: string[];
+}
+
+export interface DataFreshnessInfo {
+  lastUpdated: string;
+  sources: string[];
+}
+
+export interface CompanyIntelligenceResult {
+  recommendation: CompanyRecommendation;
+  company: CompanyProfileInfo;
+  summary: CompanyAISummary;
+  hiring: HiringInsightsInfo;
+  techStack: string[];
+  news: CompanyNewsItem[];
+  careerInsights: CareerInsightsInfo;
+  applicationConfidence: ApplicationConfidenceInfo;
+  dataConfidence: DataConfidenceInfo;
+  dataFreshness: DataFreshnessInfo;
+  links: QuickCompanyLinksInfo;
+}
+
+

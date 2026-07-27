@@ -100,4 +100,24 @@ export const ApiClient = {
 
   // ---- Auth ----
   checkAuth: () => api("/api/auth/me"),
+
+  // ---- Company Insights ----
+  getCompanyInsights: (company, jobTitle, jobDescription) =>
+    api("/api/company-insights", {
+      method: "POST",
+      body: JSON.stringify({ company, jobTitle, jobDescription }),
+    }),
+
+  downloadCompanyReport: async (companyIntelligence) => {
+    const authHeaders = await getAuthHeaders();
+    return fetch(`${API_BASE}/api/company-insights/report`, {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        ...authHeaders,
+      },
+      body: JSON.stringify({ companyIntelligence }),
+    });
+  },
 };

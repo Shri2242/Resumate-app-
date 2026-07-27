@@ -70,6 +70,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           sendResponse({ ok: true, user });
           break;
 
+        case MESSAGES.COMPANY_INSIGHTS:
+          const insights = await ApiClient.getCompanyInsights(
+            message.company,
+            message.jobTitle,
+            message.jobDescription
+          );
+          sendResponse({ ok: true, data: insights?.data || insights });
+          break;
+
         case "LOGOUT":
           await logout();
           sendResponse({ ok: true });

@@ -21,7 +21,7 @@ import type {
 const DEEPSEEK_API_KEY = process.env.DEEPSEEK_API_KEY;
 const DEEPSEEK_BASE_URL =
   process.env.DEEPSEEK_BASE_URL || "https://api.deepseek.com/v1";
-const DEEPSEEK_MODEL = process.env.DEEPSEEK_MODEL || "deepseek-v4-pro";
+const DEEPSEEK_MODEL = process.env.DEEPSEEK_MODEL || "deepseek-chat";
 
 const USE_DEEPSEEK = !!DEEPSEEK_API_KEY;
 
@@ -98,7 +98,7 @@ async function deepseekChat(
     body.response_format = { type: "json_object" };
   }
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 5000); // 5-second strict timeout
+  const timeoutId = setTimeout(() => controller.abort(), 60000); // 60-second timeout
 
   try {
     const res = await fetch(`${DEEPSEEK_BASE_URL}/chat/completions`, {
