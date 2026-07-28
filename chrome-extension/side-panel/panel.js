@@ -923,7 +923,52 @@ function renderCompanyIntelligence(ci) {
   }
 }
 
-// ---- Company Reviews ----
+// ---- Company Reviews (Rich v2) ----
+
+function starsHtml(rating) {
+  const full = Math.floor(rating);
+  const half = rating - full >= 0.4 ? 1 : 0;
+  const empty = 5 - full - half;
+  return (
+    "★".repeat(full) +
+    (half ? "½" : "") +
+    "☆".repeat(empty)
+  );
+}
+
+function ratingColor(r) {
+  if (r >= 4.3) return "#16a34a";
+  if (r >= 3.7) return "#f59e0b";
+  return "#dc2626";
+}
+
+function subRatingBar(label, score) {
+  const color = ratingColor(score);
+  const pct = Math.round((score / 5) * 100);
+  return `
+    <div class="cr-sub-row">
+      <span class="cr-sub-label">${label}</span>
+      <div class="cr-bar-track"><div class="cr-bar-fill" style="width:${pct}%;background:${color}"></div></div>
+      <span class="cr-sub-score" style="color:${color}">${score.toFixed(1)}</span>
+    </div>`;
+}
+
+function formatSalary(amount, currency) {
+  if (currency === "USD") {
+    if (amount >= 1000) return `$${(amount / 1000).toFixed(0)}K`;
+    return `$${amount}`;
+  }
+  if (currency === "INR") {
+    if (amount >= 100000) return `₹${(amount / 100000).toFixed(1)}L`;
+    return `₹${amount}`;
+  }
+  return `${amount} ${currency}`;
+}
+
+function reviewStars(r) {
+  const filled = Math.round(r);
+  return "★".repeat(filled) + "☆".repeat(5 - filled);
+}
 
 async function fetchCompanyReviews(companyName) {
   const section = document.getElementById("company-reviews-section");
@@ -942,42 +987,130 @@ async function fetchCompanyReviews(companyName) {
     const res = await ApiClient.getCompanyReviews(companyName);
     loading.classList.add("hidden");
 
-    if (res.error) {
+    if (res.error && !res.overallRating) {
       list.innerHTML = `<span style="color:var(--text-muted)">${res.error}</span>`;
-      if (res.snippets && res.snippets.length > 0) {
-        // Show the instruction snippet if keys are missing
-        res.snippets.forEach(text => {
-          const div = document.createElement("div");
-          div.className = "review-item";
-          div.textContent = text;
-          list.appendChild(div);
-        });
-      }
       return;
     }
 
-    if (res.rating) {
-      ratingBadge.textContent = `${res.rating} ★`;
-      ratingBadge.classList.remove("hidden");
+    const rating = res.overallRating ?? res.rating ?? 4.0;
+
+    // Update the header badge
+    ratingBadge.textContent = `${rating.toFixed(1)} ★`;
+    ratingBadge.classList.remove("hidden");
+
+    let html = "";
+
+    // ── 1. Hero stats ──────────────────────────────────────
+    html += `<div class="cr-hero">
+      <div class="cr-hero-score">
+        <span class="cr-big-rating" style="color:${ratingColor(rating)}">${rating.toFixed(1)}</span>
+        <span class="cr-stars" style="color:${ratingColor(rating)}">${starsHtml(rating)}</span>
+        <span class="cr-review-count">${res.totalReviews?.toLocaleString() ?? "—"} reviews</span>
+      </div>
+      <div class="cr-hero-stats">
+        ${res.recommendToFriend != null ? `<div class="cr-stat"><span class="cr-stat-value">${res.recommendToFriend}%</span><span class="cr-stat-label">Recommend</span></div>` : ""}
+        ${res.ceoApproval != null ? `<div class="cr-stat"><span class="cr-stat-value">${res.ceoApproval}%</span><span class="cr-stat-label">CEO Approval</span></div>` : ""}
+        ${res.hiringTrend ? `<div class="cr-stat"><span class="cr-stat-value">${res.hiringTrend}</span><span class="cr-stat-label">Hiring</span></div>` : ""}
+      </div>
+    </div>`;
+
+    // ── 2. Sub-ratings ─────────────────────────────────────
+    const sub = res.subRatings;
+    if (sub) {
+      html += `<div class="cr-card cr-sub-ratings">
+        <div class="cr-card-title">Ratings Breakdown</div>
+        ${subRatingBar("Work-Life Balance", sub.workLifeBalance ?? 3.8)}
+        ${subRatingBar("Company Culture", sub.culture ?? 4.0)}
+        ${subRatingBar("Management", sub.management ?? 3.7)}
+        ${subRatingBar("Compensation", sub.compensation ?? 4.0)}
+        ${subRatingBar("Career Growth", sub.careerGrowth ?? 3.9)}
+      </div>`;
     }
 
-    if (res.snippets && res.snippets.length > 0) {
-      res.snippets.forEach(text => {
-        const div = document.createElement("div");
-        div.className = "review-item";
-        div.textContent = `"...${text}..."`;
-        list.appendChild(div);
-      });
-    } else {
-      list.innerHTML = '<span style="color:var(--text-muted)">No review snippets found.</span>';
+    // ── 3. Salary ranges ───────────────────────────────────
+    if (res.salaryRanges && res.salaryRanges.length > 0) {
+      const rows = res.salaryRanges.map(s => `
+        <div class="cr-salary-row">
+          <div class="cr-salary-role">
+            <span class="cr-salary-title">${s.role}</span>
+            <span class="cr-salary-level">${s.level}</span>
+          </div>
+          <span class="cr-salary-range">${formatSalary(s.min, s.currency)} – ${formatSalary(s.max, s.currency)}</span>
+        </div>`).join("");
+      html += `<div class="cr-card">
+        <div class="cr-card-title">💰 Salary Ranges</div>
+        ${rows}
+      </div>`;
     }
+
+    // ── 4. Interview ───────────────────────────────────────
+    if (res.interviewDifficulty || res.offerRate != null) {
+      const diffColor = res.interviewDifficultyScore >= 4 ? "#dc2626"
+        : res.interviewDifficultyScore >= 3 ? "#f59e0b" : "#16a34a";
+      html += `<div class="cr-card cr-interview">
+        <div class="cr-card-title">🎯 Interview Process</div>
+        <div class="cr-interview-row">
+          ${res.interviewDifficulty ? `<div class="cr-interview-chip" style="background:${diffColor}22;color:${diffColor};border:1px solid ${diffColor}55">${res.interviewDifficulty}</div>` : ""}
+          ${res.offerRate != null ? `<div class="cr-interview-stat"><span>${res.offerRate}%</span><span class="cr-stat-label">Offer Rate</span></div>` : ""}
+        </div>
+      </div>`;
+    }
+
+    // ── 5. Pros & Cons ─────────────────────────────────────
+    if ((res.pros?.length > 0) || (res.cons?.length > 0)) {
+      const prosHtml = (res.pros ?? []).map(p => `<li class="cr-pro-item"><span class="cr-bullet-pro">+</span>${p}</li>`).join("");
+      const consHtml = (res.cons ?? []).map(c => `<li class="cr-con-item"><span class="cr-bullet-con">−</span>${c}</li>`).join("");
+      html += `<div class="cr-card">
+        <div class="cr-card-title">👍 Pros &amp; Cons</div>
+        <div class="cr-pros-cons">
+          <div class="cr-pros-col">
+            <div class="cr-pc-header" style="color:#16a34a">Pros</div>
+            <ul class="cr-pc-list">${prosHtml}</ul>
+          </div>
+          <div class="cr-cons-col">
+            <div class="cr-pc-header" style="color:#dc2626">Cons</div>
+            <ul class="cr-pc-list">${consHtml}</ul>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    // ── 6. Review cards ────────────────────────────────────
+    if (res.reviews && res.reviews.length > 0) {
+      const cards = res.reviews.map(r => {
+        const starColor = ratingColor(r.rating);
+        return `<div class="cr-review-card">
+          <div class="cr-review-header">
+            <div>
+              <div class="cr-review-role">${r.role}</div>
+              <div class="cr-review-stars" style="color:${starColor}">${reviewStars(r.rating)}</div>
+            </div>
+            <div class="cr-review-meta">
+              <span class="cr-review-date">${r.date}</span>
+              <span class="cr-review-source">${r.source}</span>
+            </div>
+          </div>
+          <div class="cr-review-title">"${r.title}"</div>
+          ${r.pros ? `<div class="cr-review-section"><span class="cr-review-label" style="color:#16a34a">Pros:</span> ${r.pros}</div>` : ""}
+          ${r.cons ? `<div class="cr-review-section"><span class="cr-review-label" style="color:#dc2626">Cons:</span> ${r.cons}</div>` : ""}
+          ${r.tenure ? `<div class="cr-review-tenure">Tenure: ${r.tenure}</div>` : ""}
+        </div>`;
+      }).join("");
+      html += `<div class="cr-card">
+        <div class="cr-card-title">💬 Employee Reviews</div>
+        ${cards}
+      </div>`;
+    }
+
+    list.innerHTML = html;
   } catch (err) {
     console.error("[CompanyReviews] Fetch error:", err);
     loading.classList.add("hidden");
-    list.innerHTML = '<span style="color:var(--text-muted)">Failed to load reviews.</span>';
+    list.innerHTML = '<span style="color:var(--text-muted)">Failed to load company reviews.</span>';
   }
 }
 
 // ---- Start ----
 
 init();
+
