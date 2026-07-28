@@ -44,7 +44,10 @@
       <div class="no-job-icon">📄</div>
       <h2>No job detected</h2>
       <p id="no-job-text">Navigate to a job posting page and the assistant will activate automatically.</p>
-      <button id="manual-extract" class="btn btn-primary">Extract from this page</button>
+      <div style="display: flex; gap: 8px; margin-top: 12px; justify-content: center;">
+        <button id="manual-extract" class="btn btn-primary">Extract from page</button>
+        <button id="open-manual-dialog-btn" class="btn btn-secondary">Enter Manually</button>
+      </div>
     </div>
 
     <!-- Main content -->
@@ -446,6 +449,38 @@
           <button class="btn btn-ghost btn-sm" id="cl-copy">Copy</button>
           <button class="btn btn-primary btn-sm" id="cl-download">Download</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Manual Job Entry Modal -->
+  <div id="manual-dialog" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Enter / Edit Job Details</h2>
+        <button class="modal-close" id="manual-close">×</button>
+      </div>
+      <div class="modal-body" style="display: flex; flex-direction: column; gap: 12px; padding: 16px;">
+        <div>
+          <label style="display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 4px;">Job Title *</label>
+          <input type="text" id="manual-job-title" placeholder="e.g. Senior Software Engineer" style="width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 13px;" />
+        </div>
+        <div>
+          <label style="display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 4px;">Company Name *</label>
+          <input type="text" id="manual-company" placeholder="e.g. Stripe" style="width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 13px;" />
+        </div>
+        <div>
+          <label style="display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 4px;">Location (Optional)</label>
+          <input type="text" id="manual-location" placeholder="e.g. San Francisco, CA / Remote" style="width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 13px;" />
+        </div>
+        <div>
+          <label style="display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 4px;">Job Description *</label>
+          <textarea id="manual-description" rows="7" placeholder="Paste full job description requirements and responsibilities here..." style="width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 12px; font-family: inherit; resize: vertical;"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="manual-cancel">Cancel</button>
+        <button class="btn btn-primary" id="manual-save">Save & Analyze</button>
       </div>
     </div>
   </div>

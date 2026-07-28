@@ -540,13 +540,55 @@ async function exportDocx() {
   }
 }
 
-// ---- Manual extract ----
+// ---- Reload page data ----
+
+async function handleReload() {
+  showLoading("Reloading page details…");
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab || !tab.url) {
+      hideLoading();
+      alert("No active tab found.");
+      return;
+    }
+
+    chrome.runtime.sendMessage(
+      { type: MESSAGES.EXTRACT_JOB, url: tab.url, force: true },
+      (response) => {
+        hideLoading();
+        if (response?.ok && response.jobData?.description && response.jobData.description.length > 30) {
+          currentJob = response.jobData;
+          updateStatus("active", `Job reloaded: ${currentJob.platform || "generic"}`);
+          renderJob(currentJob);
+          showSection("main-content");
+          handleAnalyze();
+        } else {
+          if (!currentJob) {
+            updateStatus("inactive", "Cannot read this page");
+            showSection("no-job");
+          } else {
+            alert("Could not re-extract job from this page. Keeping existing job details.");
+          }
+        }
+      }
+    );
+  } catch (err) {
+    hideLoading();
+    alert("Reload failed: " + (err.message || err));
+  }
+}
+
+// ---- Manual extract & Manual input dialog ----
 
 async function handleManualExtract() {
   showLoading("Extracting page content…");
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (!tab) return;
+    if (!tab) {
+      hideLoading();
+      openManualDialog();
+      return;
+    }
     chrome.runtime.sendMessage(
       { type: MESSAGES.EXTRACT_JOB, url: tab.url, force: true },
       (response) => {
@@ -557,14 +599,78 @@ async function handleManualExtract() {
           renderJob(currentJob);
           showSection("main-content");
         } else {
-          alert("Could not extract job content from this page. Try pasting the job description manually in the dashboard.");
+          // If auto extraction failed, open the manual entry dialog so the user can paste details
+          openManualDialog();
         }
       }
     );
   } catch {
     hideLoading();
-    alert("Extraction failed.");
+    openManualDialog();
   }
+}
+
+function openManualDialog() {
+  const dialog = document.getElementById("manual-dialog");
+  if (!dialog) return;
+
+  const titleInput = document.getElementById("manual-job-title");
+  const companyInput = document.getElementById("manual-company");
+  const locationInput = document.getElementById("manual-location");
+  const descInput = document.getElementById("manual-description");
+
+  if (currentJob) {
+    titleInput.value = currentJob.jobTitle || "";
+    companyInput.value = currentJob.company || "";
+    locationInput.value = currentJob.location || "";
+    descInput.value = currentJob.description || "";
+  } else {
+    titleInput.value = "";
+    companyInput.value = "";
+    locationInput.value = "";
+    descInput.value = "";
+  }
+
+  dialog.classList.remove("hidden");
+  titleInput?.focus();
+}
+
+function closeManualDialog() {
+  const dialog = document.getElementById("manual-dialog");
+  if (dialog) dialog.classList.add("hidden");
+}
+
+function saveManualJob() {
+  const title = document.getElementById("manual-job-title")?.value.trim();
+  const company = document.getElementById("manual-company")?.value.trim();
+  const location = document.getElementById("manual-location")?.value.trim();
+  const description = document.getElementById("manual-description")?.value.trim();
+
+  if (!title) {
+    alert("Please enter a Job Title.");
+    document.getElementById("manual-job-title")?.focus();
+    return;
+  }
+
+  if (!description || description.length < 20) {
+    alert("Please paste a job description (at least 20 characters).");
+    document.getElementById("manual-description")?.focus();
+    return;
+  }
+
+  currentJob = {
+    jobTitle: title,
+    company: company || "Company",
+    location: location || "",
+    description: description,
+    platform: "manual",
+  };
+
+  closeManualDialog();
+  renderJob(currentJob);
+  updateStatus("active", "Manual entry");
+  showSection("main-content");
+  handleAnalyze();
 }
 
 // ---- Mark as applied ----
@@ -607,10 +713,16 @@ function setupButtons() {
   addListener("cover-letter-btn", "click", () => {
     document.getElementById("cover-dialog")?.classList.remove("hidden");
   });
-  addListener("reload-btn", "click", checkCurrentTab);
+  addListener("reload-btn", "click", handleReload);
   addListener("mark-applied", "click", markAsApplied);
-  addListener("enter-manually", "click", handleManualExtract);
+  addListener("enter-manually", "click", openManualDialog);
+  addListener("open-manual-dialog-btn", "click", openManualDialog);
   addListener("manual-extract", "click", handleManualExtract);
+
+  // Manual dialog buttons
+  addListener("manual-close", "click", closeManualDialog);
+  addListener("manual-cancel", "click", closeManualDialog);
+  addListener("manual-save", "click", saveManualJob);
 
   // Dialogs
   addListener("tailor-close", "click", () => {
