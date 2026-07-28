@@ -120,4 +120,7 @@ export const ApiClient = {
       body: JSON.stringify({ companyIntelligence }),
     });
   },
+
+  // ---- Company Reviews ----
+  getCompanyReviews: (company) => api(`/api/company-reviews?company=${encodeURIComponent(company)}`),
 };

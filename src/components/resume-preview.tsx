@@ -28,7 +28,7 @@ interface ResumePreviewProps {
   className?: string;
 }
 
-const ACCENTS: Record<TemplateId, string> = {
+const ACCENTS: Record<string, string> = {
   shrikant: "#1e3a8a",
   modern_blue: "#2563eb",
   sidebar: "#0f172a",

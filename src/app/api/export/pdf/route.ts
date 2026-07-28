@@ -50,7 +50,7 @@ export const POST = withAuth(async (user, req) => {
     data: { userId: user.id, fileName, format: "pdf", docType: "resume", jobTitle: metaJobTitle, company: metaCompany },
   });
 
-  return new NextResponse(pdfBytes, {
+  return new NextResponse(pdfBytes as BodyInit, {
     headers: {
       "Content-Type": "application/pdf",
       "Content-Disposition": `attachment; filename="${fileName}"`,

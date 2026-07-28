@@ -11,6 +11,7 @@ import type {
   JobData,
   MatchAnalysis,
   TailorResult,
+  TailoredContent,
   CoverLetterTone,
   CoverLetterLength,
   StrengthReport,
@@ -46,7 +47,7 @@ interface ChatMessage {
   content: string;
 }
 
-async function chatComplete(
+export async function chatComplete(
   system: string,
   user: string,
   options?: { jsonMode?: boolean }

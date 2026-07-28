@@ -38,10 +38,38 @@
     linkedin: {
       test: () => /linkedin\.com/i.test(hostname) && /jobs/i.test(url),
       selectors: {
-        title: [".job-details-jobs-unified-top-card__job-title", ".t-24.t-bold", "h1"],
-        company: [".job-details-jobs-unified-top-card__company-name", ".jobs-unified-top-card__company-name"],
-        location: [".job-details-jobs-unified-top-card__bullet", ".jobs-unified-top-card__bullet"],
-        description: [".jobs-description__content", ".jobs-box__html-content", "#job-details"],
+        title: [
+          ".job-details-jobs-unified-top-card__job-title-link",
+          ".job-details-jobs-unified-top-card__job-title",
+          ".jobs-unified-top-card__job-title",
+          ".jobs-details__main-content h1",
+          ".jobs-details__main-content h2",
+          ".job-details-jobs-unified-top-card h1",
+          ".job-details-jobs-unified-top-card h2",
+          ".jobs-search-results-list__list-item--active .job-card-list__title",
+          ".job-details-jobs-unified-top-card .t-24",
+        ],
+        company: [
+          ".job-details-jobs-unified-top-card__company-name",
+          ".jobs-unified-top-card__company-name",
+          ".job-details-jobs-unified-top-card__primary-description a",
+          ".jobs-unified-top-card__subtitle-primary-grouping a",
+          ".job-details-jobs-unified-top-card__company-name a",
+          ".jobs-details__main-content .job-details-jobs-unified-top-card__company-name",
+        ],
+        location: [
+          ".job-details-jobs-unified-top-card__bullet",
+          ".jobs-unified-top-card__bullet",
+          ".job-details-jobs-unified-top-card__primary-description span",
+          ".jobs-unified-top-card__subtitle-primary-grouping span",
+        ],
+        description: [
+          "#job-details",
+          ".jobs-description__content",
+          ".jobs-box__html-content",
+          ".jobs-description-content__text",
+          ".jobs-description",
+        ],
       },
     },
     greenhouse: {
@@ -128,10 +156,30 @@
     return null;
   }
 
-  function getText(selectors) {
+  const INVALID_TITLES = [
+    "jobs where you",
+    "top applicant",
+    "recommended for you",
+    "job search",
+    "search jobs",
+    "linkedin",
+    "similar jobs",
+  ];
+
+  function isInvalidTitle(text) {
+    if (!text) return true;
+    const lower = text.toLowerCase();
+    return INVALID_TITLES.some((inv) => lower.includes(inv));
+  }
+
+  function getText(selectors, isTitle = false) {
     for (const sel of selectors) {
       const el = document.querySelector(sel);
-      if (el && el.textContent.trim()) return el.textContent.trim();
+      if (el && el.textContent.trim()) {
+        const txt = el.textContent.trim();
+        if (isTitle && isInvalidTitle(txt)) continue;
+        return txt;
+      }
     }
     return "";
   }
@@ -248,8 +296,8 @@
       if (description && description.length > 100) {
         jobData = {
           platform,
-          url,
-          jobTitle: getText(config.selectors.title),
+          url: window.location.href,
+          jobTitle: getText(config.selectors.title, true),
           company: getText(config.selectors.company),
           location: getText(config.selectors.location),
           description,
@@ -267,8 +315,8 @@
         if (description && description.length > 100) {
           jobData = {
             platform: "generic",
-            url,
-            jobTitle: title,
+            url: window.location.href,
+            jobTitle: isInvalidTitle(title) ? "" : title,
             company,
             location: "",
             description,
@@ -289,7 +337,7 @@
     } else {
       safeSendMessage({
         type: "JOB_DETECTED",
-        data: { detected: false, url, platform: null },
+        data: { detected: false, url: window.location.href, platform: null },
       });
     }
   }
@@ -319,4 +367,20 @@
 
   setTimeout(detect, 1000);
   setTimeout(detect, 3000);
+
+  // Dynamic observer for SPA navigation (e.g. clicking different jobs in LinkedIn list)
+  let lastUrl = location.href;
+  setInterval(() => {
+    if (location.href !== lastUrl) {
+      lastUrl = location.href;
+      setTimeout(detect, 800);
+    }
+  }, 1000);
+
+  document.addEventListener("click", (e) => {
+    if (e.target && e.target.closest && e.target.closest(".job-card-container, .job-card-list__title, .jobs-search-results-list__list-item, [data-occludable-job-id]")) {
+      setTimeout(detect, 800);
+      setTimeout(detect, 2000);
+    }
+  });
 })();

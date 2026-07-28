@@ -177,9 +177,10 @@ function buildStream(ops: DrawOp[]): string {
 
   for (const op of ops) {
     if (op.type === "rect") {
-      lines.push(`${op.color} rg`);
-      curColor = op.color;
-      lines.push(`${op.x.toFixed(2)} ${op.y.toFixed(2)} ${op.w.toFixed(2)} ${op.h.toFixed(2)} re f`);
+      const color = op.color || "0 0 0";
+      lines.push(`${color} rg`);
+      curColor = color;
+      lines.push(`${op.x.toFixed(2)} ${op.y.toFixed(2)} ${(op.w || 0).toFixed(2)} ${(op.h || 0).toFixed(2)} re f`);
     } else if (op.type === "line") {
       const sc = op.color || "0 0 0";
       if (sc !== curStrokeColor) {
@@ -187,23 +188,25 @@ function buildStream(ops: DrawOp[]): string {
         curStrokeColor = sc;
       }
       const lw = (op.width || 0.5).toFixed(2);
-      lines.push(`${lw} w ${op.x1.toFixed(2)} ${op.y1.toFixed(2)} m ${op.x2.toFixed(2)} ${op.y2.toFixed(2)} l S`);
+      lines.push(`${lw} w ${(op.x1 || 0).toFixed(2)} ${(op.y1 || 0).toFixed(2)} m ${(op.x2 || 0).toFixed(2)} ${(op.y2 || 0).toFixed(2)} l S`);
     } else {
       const fc = op.color || "0 0 0";
-      const fChange = op.font !== curFont || op.size !== curSize;
+      const font = op.font || "F1";
+      const size = op.size || 10;
+      const fChange = font !== curFont || size !== curSize;
       const cChange = fc !== curColor;
 
       lines.push("BT");
       if (fChange) {
-        lines.push(`/${op.font} ${op.size} Tf`);
-        curFont = op.font;
-        curSize = op.size;
+        lines.push(`/${font} ${size} Tf`);
+        curFont = font;
+        curSize = size;
       }
       if (cChange) {
         lines.push(`${fc} rg`);
         curColor = fc;
       }
-      lines.push(`${op.x.toFixed(2)} ${op.y.toFixed(2)} Td (${op.text}) Tj`);
+      lines.push(`${op.x.toFixed(2)} ${op.y.toFixed(2)} Td (${op.text || ""}) Tj`);
       lines.push("ET");
     }
   }

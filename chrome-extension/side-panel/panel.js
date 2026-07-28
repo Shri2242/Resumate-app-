@@ -146,7 +146,7 @@ async function handleAnalyze() {
     document.getElementById("analyze-btn").textContent = "Re-analyze";
 
     const compName = currentJob.company || result.job?.company || "Target Company";
-    fetchCompanyIntelligence(compName, currentJob.jobTitle || "Open Role", currentJob.description);
+    fetchCompanyReviews(compName);
   } catch (err) {
     alert(err.message || "Analysis failed. Make sure you're logged in.");
   } finally {
@@ -480,43 +480,48 @@ async function markAsApplied() {
 
 // ---- Button setup ----
 
+function addListener(id, event, handler) {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener(event, handler);
+}
+
 function setupButtons() {
-  document.getElementById("analyze-btn").addEventListener("click", handleAnalyze);
-  document.getElementById("tailor-btn").addEventListener("click", handleTailor);
-  document.getElementById("cover-letter-btn").addEventListener("click", () => {
-    document.getElementById("cover-dialog").classList.remove("hidden");
+  addListener("analyze-btn", "click", handleAnalyze);
+  addListener("tailor-btn", "click", handleTailor);
+  addListener("cover-letter-btn", "click", () => {
+    document.getElementById("cover-dialog")?.classList.remove("hidden");
   });
-  document.getElementById("reload-btn").addEventListener("click", checkCurrentTab);
-  document.getElementById("mark-applied").addEventListener("click", markAsApplied);
-  document.getElementById("enter-manually").addEventListener("click", handleManualExtract);
-  document.getElementById("manual-extract").addEventListener("click", handleManualExtract);
+  addListener("reload-btn", "click", checkCurrentTab);
+  addListener("mark-applied", "click", markAsApplied);
+  addListener("enter-manually", "click", handleManualExtract);
+  addListener("manual-extract", "click", handleManualExtract);
 
   // Dialogs
-  document.getElementById("tailor-close").addEventListener("click", () => {
-    document.getElementById("tailor-dialog").classList.add("hidden");
+  addListener("tailor-close", "click", () => {
+    document.getElementById("tailor-dialog")?.classList.add("hidden");
   });
-  document.getElementById("cover-close").addEventListener("click", () => {
-    document.getElementById("cover-dialog").classList.add("hidden");
+  addListener("cover-close", "click", () => {
+    document.getElementById("cover-dialog")?.classList.add("hidden");
   });
-  document.getElementById("export-docx").addEventListener("click", exportDocx);
-  document.getElementById("regenerate-tailor").addEventListener("click", handleTailor);
+  addListener("export-docx", "click", exportDocx);
+  addListener("regenerate-tailor", "click", handleTailor);
 
   // Cover letter
-  document.getElementById("generate-cl").addEventListener("click", handleGenerateCL);
-  document.getElementById("cl-copy").addEventListener("click", copyCoverLetter);
-  document.getElementById("cl-download").addEventListener("click", downloadCoverLetter);
-  document.getElementById("cl-text").addEventListener("input", updateWordCount);
+  addListener("generate-cl", "click", handleGenerateCL);
+  addListener("cl-copy", "click", copyCoverLetter);
+  addListener("cl-download", "click", downloadCoverLetter);
+  addListener("cl-text", "input", updateWordCount);
 
   // Help & settings
-  document.getElementById("help-btn").addEventListener("click", () => {
+  addListener("help-btn", "click", () => {
     chrome.tabs.create({ url: `${API_BASE}/` });
   });
-  document.getElementById("settings-btn").addEventListener("click", () => {
+  addListener("settings-btn", "click", () => {
     chrome.tabs.create({ url: `${API_BASE}/` });
   });
 
   // Retry auth
-  document.getElementById("retry-auth").addEventListener("click", () => window.location.reload());
+  addListener("retry-auth", "click", () => window.location.reload());
 
   // CI Collapsible Header Toggle
   const ciHeader = document.getElementById("ci-header");
@@ -799,6 +804,61 @@ function renderCompanyIntelligence(ci) {
     if (lastUpdatedEl) {
       lastUpdatedEl.textContent = ci.dataFreshness.lastUpdated || "Today";
     }
+  }
+}
+
+// ---- Company Reviews ----
+
+async function fetchCompanyReviews(companyName) {
+  const section = document.getElementById("company-reviews-section");
+  const loading = document.getElementById("company-reviews-loading");
+  const list = document.getElementById("company-reviews-list");
+  const ratingBadge = document.getElementById("company-rating-badge");
+
+  if (!section || !companyName) return;
+
+  section.classList.remove("hidden");
+  loading.classList.remove("hidden");
+  list.innerHTML = "";
+  ratingBadge.classList.add("hidden");
+
+  try {
+    const res = await ApiClient.getCompanyReviews(companyName);
+    loading.classList.add("hidden");
+
+    if (res.error) {
+      list.innerHTML = `<span style="color:var(--text-muted)">${res.error}</span>`;
+      if (res.snippets && res.snippets.length > 0) {
+        // Show the instruction snippet if keys are missing
+        res.snippets.forEach(text => {
+          const div = document.createElement("div");
+          div.className = "review-item";
+          div.textContent = text;
+          list.appendChild(div);
+        });
+      }
+      return;
+    }
+
+    if (res.rating) {
+      ratingBadge.textContent = `${res.rating} ★`;
+      ratingBadge.classList.remove("hidden");
+    }
+
+    if (res.snippets && res.snippets.length > 0) {
+      res.snippets.forEach(text => {
+        const div = document.createElement("div");
+        div.className = "review-item";
+        div.textContent = `"...${text}..."`;
+        list.appendChild(div);
+      });
+    } else {
+      list.innerHTML = '<span style="color:var(--text-muted)">No review snippets found.</span>';
+    }
+  } catch (err) {
+    console.error("[CompanyReviews] Fetch error:", err);
+    loading.classList.add("hidden");
+    list.innerHTML = '<span style="color:var(--text-muted)">Failed to load reviews.</span>';
   }
 }
 

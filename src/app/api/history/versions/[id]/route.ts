@@ -3,7 +3,8 @@ import { db } from "@/lib/db";
 import { withAuth } from "@/lib/auth";
 
 export const GET = withAuth(async (user, _req, { params }) => {
-  const { id } = await params;
+  const resolvedParams = await params;
+  const id = Array.isArray(resolvedParams.id) ? resolvedParams.id[0] : resolvedParams.id;
   const v = await db.resumeVersion.findFirst({
     where: { id, userId: user.id },
   });
@@ -22,7 +23,8 @@ export const GET = withAuth(async (user, _req, { params }) => {
 });
 
 export const DELETE = withAuth(async (user, _req, { params }) => {
-  const { id } = await params;
+  const resolvedParams = await params;
+  const id = Array.isArray(resolvedParams.id) ? resolvedParams.id[0] : resolvedParams.id;
   await db.resumeVersion.deleteMany({ where: { id, userId: user.id } });
   return NextResponse.json({ ok: true });
 });

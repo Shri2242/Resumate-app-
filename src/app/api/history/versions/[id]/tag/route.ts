@@ -4,7 +4,8 @@ import { withAuth } from "@/lib/auth";
 
 // PATCH: update starred / tags / notes on a resume version
 export const PATCH = withAuth(async (user, req, { params }) => {
-  const { id } = await params;
+  const resolvedParams = await params;
+  const id = Array.isArray(resolvedParams.id) ? resolvedParams.id[0] : resolvedParams.id;
   let body: unknown;
   try {
     body = await req.json();

@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
     const safeCompanyName = (ci.company.name || "Company").replace(/[^a-zA-Z0-9_-]/g, "_");
     const fileName = `Company_Research_Report_${safeCompanyName}.pdf`;
 
-    const res = new NextResponse(pdfBytes, {
+    const res = new NextResponse(pdfBytes as BodyInit, {
       headers: {
         "Content-Type": "application/pdf",
         "Content-Disposition": `attachment; filename="${fileName}"`,

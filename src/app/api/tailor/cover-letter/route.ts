@@ -45,8 +45,14 @@ export const POST = withAuth(async (user, req) => {
     job = {
       jobTitle: jobAnalysis.jobTitle,
       company: jobAnalysis.company,
+      location: "",
+      jobType: "",
+      experienceLevel: "",
       requirements: [],
-      skills: [],
+      preferred: [],
+      responsibilities: [],
+      benefits: [],
+      skills: { technical: [], soft: [], domain: [], tools: [] },
     };
   }
 

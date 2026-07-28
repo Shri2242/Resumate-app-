@@ -16,7 +16,8 @@ import type {
 // GET: diff a tailored version against the user's current master resume
 // Returns side-by-side content + a computed change list
 export const GET = withAuth(async (user, _req, { params }) => {
-  const { id } = await params;
+  const resolvedParams = await params;
+  const id = Array.isArray(resolvedParams.id) ? resolvedParams.id[0] : resolvedParams.id;
   const version = await db.resumeVersion.findFirst({
     where: { id, userId: user.id },
   });

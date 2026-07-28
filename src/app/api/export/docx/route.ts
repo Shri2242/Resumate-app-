@@ -70,7 +70,7 @@ export const POST = withAuth(async (user, req) => {
     },
   });
 
-  return new NextResponse(uint8Array, {
+  return new NextResponse(uint8Array as BodyInit, {
     headers: {
       "Content-Type":
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",

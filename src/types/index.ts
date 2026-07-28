@@ -174,11 +174,22 @@ export type CoverLetterLength = "short" | "medium" | "long";
 // ---- Templates ----
 
 export type TemplateId =
-  | "shrikant"       // LaTeX-style: ALL CAPS name, blue section headers, justified text
-  | "modern_blue"    // Modern: centered name, blue accents, dash bullets
-  | "sidebar"        // Two-column sidebar: left panel + right content
-  | "ice"            // Minimal academic: small-caps name, thin rules, compact
-  | "scimics";       // Bold headers, research-style, company+date same row
+  | "shrikant"
+  | "modern_blue"
+  | "sidebar"
+  | "ice"
+  | "scimics"
+  | "custom1"
+  | "custom2"
+  | "modern"
+  | "modern_pro"
+  | "product_manager"
+  | "minimal_tech"
+  | "silicon_valley"
+  | "finance_banking"
+  | "compact_engineering"
+  | "classic"
+  | "minimal";
 
 export interface ResumeTemplate {
   id: TemplateId;

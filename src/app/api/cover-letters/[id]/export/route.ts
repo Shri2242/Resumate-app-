@@ -11,7 +11,8 @@ import {
 
 // GET: export a cover letter as DOCX
 export const GET = withAuth(async (user, _req, { params }) => {
-  const { id } = await params;
+  const resolvedParams = await params;
+  const id = Array.isArray(resolvedParams.id) ? resolvedParams.id[0] : resolvedParams.id;
   const letter = await db.coverLetter.findFirst({
     where: { id, userId: user.id },
   });
@@ -65,7 +66,7 @@ export const GET = withAuth(async (user, _req, { params }) => {
     },
   });
 
-  return new NextResponse(uint8Array, {
+  return new NextResponse(uint8Array as BodyInit, {
     headers: {
       "Content-Type":
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
