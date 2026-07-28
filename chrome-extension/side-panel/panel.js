@@ -13,17 +13,21 @@ let coverLetterResult = null;
 // ---- Init ----
 
 async function init() {
-  let user = await checkSession();
-  if (!user) {
-    // Fallback user to ensure assistant and AI Company Intelligence always activate
-    user = { id: "default_user", email: "user@example.com", name: "User" };
-  }
-
-  // Check current tab for job
-  await checkCurrentTab();
-
-  // Setup buttons
+  // Setup buttons FIRST so they always work, even if network calls fail
   setupButtons();
+
+  try {
+    let user = await checkSession();
+    if (!user) {
+      // Fallback user to ensure assistant and AI Company Intelligence always activate
+      user = { id: "default_user", email: "user@example.com", name: "User" };
+    }
+
+    // Check current tab for job
+    await checkCurrentTab();
+  } catch (err) {
+    console.warn("[init] Initialization error (buttons still active):", err);
+  }
 }
 
 // ---- Section visibility ----
@@ -111,6 +115,8 @@ function renderJob(job) {
 
 // ---- Analyze ----
 
+let loadingTimeouts = [];
+
 function showLoading(text) {
   document.getElementById("loading-text").textContent = text;
   document.getElementById("loading-overlay").classList.remove("hidden");
@@ -118,6 +124,8 @@ function showLoading(text) {
 
 function hideLoading() {
   document.getElementById("loading-overlay").classList.add("hidden");
+  loadingTimeouts.forEach(clearTimeout);
+  loadingTimeouts = [];
 }
 
 async function handleAnalyze() {
@@ -130,8 +138,8 @@ async function handleAnalyze() {
   document.getElementById("analyze-btn").disabled = true;
 
   try {
-    setTimeout(() => showLoading("Comparing with your resume…"), 1500);
-    setTimeout(() => showLoading("Computing ATS match score…"), 3000);
+    loadingTimeouts.push(setTimeout(() => showLoading("Comparing with your resume…"), 1500));
+    loadingTimeouts.push(setTimeout(() => showLoading("Computing ATS match score…"), 3000));
 
     const meta = {
       jobTitle: currentJob.jobTitle,
@@ -341,12 +349,12 @@ function renderSkills(keywords) {
   const visible = keywords.slice(0, 8);
   for (const item of visible) {
     const tag = document.createElement("span");
-    
+
     if (isV3) {
       const ev = item;
       tag.className = "skill-tag v3-skill-tag";
       tag.textContent = ev.name;
-      
+
       // Color-coding based on verification type
       if (ev.type === "explicit") {
         tag.style.cssText = "background:#f0fdf4; color:#166534; border:1px solid #86efac;";
@@ -355,14 +363,14 @@ function renderSkills(keywords) {
       } else {
         tag.style.cssText = "background:#fefce8; color:#854d0e; border:1px solid #fde047;";
       }
-      
+
       // Tooltip/title for evidence tracing
       tag.title = `${ev.type.toUpperCase()} Match: ${ev.evidence}\nFound in: ${ev.foundIn.join(", ")}`;
     } else {
       tag.className = "skill-tag";
       tag.textContent = item;
     }
-    
+
     container.appendChild(tag);
   }
 
@@ -384,13 +392,13 @@ function renderRecruiterConfidence(rc) {
     return;
   }
   section?.classList.remove("hidden");
-  
+
   const starsEl = document.getElementById("rc-stars");
   const scoreEl = document.getElementById("rc-score");
   const reasonEl = document.getElementById("rc-reason");
 
   const starsString = "★".repeat(Math.floor(rc.stars)) + (rc.stars % 1 >= 0.4 ? "½" : "") + "☆".repeat(Math.max(0, 5 - Math.ceil(rc.stars)));
-  
+
   if (starsEl) starsEl.textContent = starsString;
   if (scoreEl) scoreEl.textContent = `${rc.score}% Confidence`;
   if (reasonEl) reasonEl.textContent = rc.reason;
@@ -668,7 +676,7 @@ async function handleReload() {
   showLoading("Reloading page details…");
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (!tab || !tab.url) {
+    if (!tab?.url) {
       hideLoading();
       alert("No active tab found.");
       return;
@@ -678,19 +686,18 @@ async function handleReload() {
       { type: MESSAGES.EXTRACT_JOB, url: tab.url, force: true },
       (response) => {
         hideLoading();
-        if (response?.ok && response.jobData?.description && response.jobData.description.length > 30) {
-          currentJob = response.jobData;
+        const jobData = (!chrome.runtime.lastError && response?.ok) ? response.jobData : null;
+        if (jobData?.description && jobData.description.length > 30) {
+          currentJob = jobData;
           updateStatus("active", `Job reloaded: ${currentJob.platform || "generic"}`);
           renderJob(currentJob);
           showSection("main-content");
           handleAnalyze();
+        } else if (!currentJob) {
+          updateStatus("inactive", "Cannot read this page");
+          showSection("no-job");
         } else {
-          if (!currentJob) {
-            updateStatus("inactive", "Cannot read this page");
-            showSection("no-job");
-          } else {
-            alert("Could not re-extract job from this page. Keeping existing job details.");
-          }
+          alert("Could not re-extract job from this page. Keeping existing job details.");
         }
       }
     );
@@ -715,7 +722,12 @@ async function handleManualExtract() {
       { type: MESSAGES.EXTRACT_JOB, url: tab.url, force: true },
       (response) => {
         hideLoading();
-        if (response?.ok && response.jobData?.description) {
+        if (chrome.runtime.lastError || !response || !response.ok) {
+          // If auto extraction failed, open the manual entry dialog so the user can paste details
+          openManualDialog();
+          return;
+        }
+        if (response.jobData?.description) {
           currentJob = response.jobData;
           updateStatus("active", "Job extracted");
           renderJob(currentJob);
@@ -763,10 +775,10 @@ function closeManualDialog() {
 }
 
 function saveManualJob() {
-  const title = document.getElementById("manual-job-title")?.value.trim();
-  const company = document.getElementById("manual-company")?.value.trim();
-  const location = document.getElementById("manual-location")?.value.trim();
-  const description = document.getElementById("manual-description")?.value.trim();
+  const title = (document.getElementById("manual-job-title")?.value || "").trim();
+  const company = (document.getElementById("manual-company")?.value || "").trim();
+  const location = (document.getElementById("manual-location")?.value || "").trim();
+  const description = (document.getElementById("manual-description")?.value || "").trim();
 
   if (!title) {
     alert("Please enter a Job Title.");
@@ -1252,7 +1264,7 @@ async function fetchCompanyReviews(companyName) {
     if (res.shouldApply || res.summary) {
       const applyColor = res.shouldApply === "Yes" ? "#16a34a" : res.shouldApply === "No" ? "#dc2626" : "#f59e0b";
       const confColor = res.confidence === "High" ? "#16a34a" : res.confidence === "Low" ? "#dc2626" : "#2563eb";
-      
+
       html += `<div class="cr-card" style="border-left: 4px solid ${applyColor}">
         <div class="cr-card-title" style="display:flex; justify-content:space-between; align-items:center;">
           <span>Should You Apply?</span>

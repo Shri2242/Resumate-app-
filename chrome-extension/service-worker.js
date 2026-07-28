@@ -41,7 +41,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           break;
 
         case MESSAGES.EXTRACT_JOB:
-          const jobData = await handleExtractJob(message.url);
+          const jobData = await handleExtractJob(message.url, message.force);
           sendResponse({ ok: true, jobData });
           break;
 
@@ -102,24 +102,39 @@ async function handleJobDetected(tab, data) {
     chrome.runtime.sendMessage({
       type: MESSAGES.JOB_DATA_READY,
       data: { ...data, tabId: tab ? tab.id : null, url: tab ? tab.url : "" },
-    }).catch(() => {});
+    }).catch(() => { });
   } catch (e) {
     // Ignore when side panel is closed
   }
 }
 
-async function handleExtractJob(url) {
+async function handleExtractJob(url, force) {
   // Inject the extractor into the active tab — works on ANY page now
   const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tabs[0]) throw new Error("No active tab");
+
+  // Skip chrome:// and extension pages
+  const tabUrl = tabs[0].url || "";
+  if (tabUrl.startsWith("chrome://") || tabUrl.startsWith("chrome-extension://") || tabUrl.startsWith("about:")) {
+    throw new Error("Cannot extract from browser internal pages");
+  }
 
   const results = await chrome.scripting.executeScript({
     target: { tabId: tabs[0].id },
     function: extractJobFromPage,
   });
 
-  if (!results || !results[0]) throw new Error("Extraction failed");
-  return results[0].result;
+  if (!results || !results[0] || !results[0].result) {
+    throw new Error("Extraction failed - no results");
+  }
+
+  const jobData = results[0].result;
+  // If force=true, always return data even if not detected as a job page
+  if (force && jobData.description && jobData.description.length > 30) {
+    return jobData;
+  }
+
+  return jobData;
 }
 
 async function handleAnalysis(description, meta) {
@@ -324,7 +339,7 @@ function extractJobFromPage() {
         if (data.jobLocation?.address?.addressLocality)
           location = data.jobLocation.address.addressLocality;
       }
-    } catch {}
+    } catch { }
   }
 
   // Determine if this looks like a job page
