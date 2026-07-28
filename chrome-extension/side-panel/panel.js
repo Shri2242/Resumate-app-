@@ -158,6 +158,7 @@ async function handleAnalyze() {
 function renderAnalysis(result) {
   const { analysis, job } = result;
   const score = Math.round(analysis.overall || 0);
+  const isV2 = analysis.analysisVersion === "v2";
 
   // Gauge
   const gauge = document.getElementById("gauge-fill");
@@ -167,14 +168,15 @@ function renderAnalysis(result) {
   gauge.setAttribute("class", `gauge-fill ${score >= 70 ? "high" : score >= 40 ? "medium" : "low"}`);
   document.getElementById("gauge-value").textContent = `${score}%`;
 
-  // Match description
+  // Match description - v2 uses fitSummary, v1 uses keyword count
   const matched = analysis.matchedKeywords?.length || 0;
-  const missing = analysis.missingKeywords?.length || 0;
-  const total = matched + missing;
+  const missing = analysis.missingCritical?.length ?? analysis.missingKeywords?.length ?? 0;
   document.getElementById("match-description").textContent =
-    total > 0
-      ? `Your resume has ${matched} out of ${total} keywords that appear in the job description.`
-      : analysis.fitSummary || "";
+    isV2 && analysis.fitSummary
+      ? analysis.fitSummary
+      : matched + missing > 0
+        ? `Your resume has ${matched} out of ${matched + missing} keywords that appear in the job description.`
+        : analysis.fitSummary || "";
 
   // Skills (matched keywords shown as skill tags)
   renderSkills(analysis.matchedKeywords);
@@ -185,12 +187,126 @@ function renderAnalysis(result) {
   // Qualifications (from job requirements)
   renderQualifications(job);
 
-  // Missing keywords
-  renderMissing(analysis.missingKeywords);
+  if (isV2) {
+    // v2: separate required vs preferred missing
+    document.getElementById("missing-section").classList.add("hidden");
+    renderWhyMatch(analysis.whyStrongMatch);
+    renderCriticalMissing(analysis.missingCritical ?? analysis.missingKeywords);
+    renderPreferredMissing(analysis.missingPreferred);
+    renderTransferable(analysis.transferableSkills);
+    renderExpectedScore(score, analysis.expectedScoreAfterTailoring);
+  } else {
+    // v1 fallback: show the combined missing list
+    renderMissing(analysis.missingKeywords);
+  }
 
-  // Suggestions
+  // Suggestions always show
   renderSuggestions(analysis.suggestions);
 }
+
+// ---- v2: Why You're a Strong Match ----
+function renderWhyMatch(bullets) {
+  const section = document.getElementById("why-match-section");
+  const list = document.getElementById("why-match-list");
+  if (!bullets || bullets.length === 0) {
+    section.classList.add("hidden");
+    return;
+  }
+  section.classList.remove("hidden");
+  list.innerHTML = "";
+  for (const b of bullets) {
+    const li = document.createElement("li");
+    li.style.cssText = "display:flex;gap:8px;align-items:flex-start;margin-bottom:6px;font-size:12px;line-height:1.5;";
+    li.innerHTML = `<span style="color:#16a34a;flex-shrink:0;margin-top:1px;">✓</span><span>${b}</span>`;
+    list.appendChild(li);
+  }
+}
+
+// ---- v2: Missing Critical Skills ----
+function renderCriticalMissing(keywords) {
+  const section = document.getElementById("critical-missing-section");
+  const container = document.getElementById("critical-missing-list");
+  if (!keywords || keywords.length === 0) {
+    section.classList.add("hidden");
+    return;
+  }
+  section.classList.remove("hidden");
+  container.innerHTML = "";
+  for (const kw of keywords.slice(0, 10)) {
+    const tag = document.createElement("span");
+    tag.className = "missing-tag";
+    tag.style.cssText = "background:#fef2f2;color:#dc2626;border-color:#fca5a5;";
+    tag.textContent = kw;
+    container.appendChild(tag);
+  }
+}
+
+// ---- v2: Missing Preferred Skills (no penalty) ----
+function renderPreferredMissing(keywords) {
+  const section = document.getElementById("preferred-missing-section");
+  const container = document.getElementById("preferred-missing-list");
+  if (!keywords || keywords.length === 0) {
+    section.classList.add("hidden");
+    return;
+  }
+  section.classList.remove("hidden");
+  container.innerHTML = "";
+  for (const kw of keywords.slice(0, 10)) {
+    const tag = document.createElement("span");
+    tag.className = "missing-tag";
+    tag.style.cssText = "background:#fffbeb;color:#d97706;border-color:#fcd34d;";
+    tag.textContent = kw;
+    container.appendChild(tag);
+  }
+}
+
+// ---- v2: Transferable Experience ----
+function renderTransferable(skills) {
+  const section = document.getElementById("transferable-section");
+  const container = document.getElementById("transferable-list");
+  if (!skills || skills.length === 0) {
+    section.classList.add("hidden");
+    return;
+  }
+  section.classList.remove("hidden");
+  container.innerHTML = "";
+  for (const s of skills.slice(0, 3)) {
+    const div = document.createElement("div");
+    div.style.cssText = "background:var(--bg-secondary,#f1f5f9);border-radius:8px;padding:8px 10px;margin-bottom:6px;font-size:12px;";
+    const confColor = s.confidence === "high" ? "#16a34a" : s.confidence === "medium" ? "#2563eb" : "#6b7280";
+    div.innerHTML = `
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:3px;">
+        <span style="color:var(--text-muted,#64748b)">${s.from}</span>
+        <span style="color:#2563eb">→</span>
+        <strong>${s.to}</strong>
+        <span style="background:${confColor}22;color:${confColor};border-radius:4px;padding:0 5px;font-size:10px;font-weight:600;">${s.confidence}</span>
+      </div>
+      <div style="color:var(--text-muted,#64748b);font-size:11px;line-height:1.4;">${s.explanation}</div>
+    `;
+    container.appendChild(div);
+  }
+}
+
+// ---- v2: Expected Score After Tailoring ----
+function renderExpectedScore(current, expected) {
+  const section = document.getElementById("expected-score-section");
+  if (!expected || expected <= current) {
+    section.classList.add("hidden");
+    return;
+  }
+  section.classList.remove("hidden");
+  const gain = expected - current;
+  const currentColor = current >= 70 ? "#16a34a" : current >= 40 ? "#f59e0b" : "#dc2626";
+  const expectedColor = expected >= 70 ? "#16a34a" : expected >= 40 ? "#f59e0b" : "#dc2626";
+  document.getElementById("expected-current").textContent = `${current}%`;
+  document.getElementById("expected-current").style.color = currentColor;
+  document.getElementById("expected-target").textContent = `${expected}%`;
+  document.getElementById("expected-target").style.color = expectedColor;
+  document.getElementById("expected-score-note").textContent =
+    `Applying top suggestions could add +${gain} points to your match score.`;
+}
+
+
 
 function renderSkills(keywords) {
   const container = document.getElementById("skills-list");

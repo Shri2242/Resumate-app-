@@ -117,6 +117,7 @@ export interface MatchCategory {
   weight: number; // 0..1
   score: number; // 0..100
   label: string;
+  rationale?: string; // v2: one-sentence explanation
 }
 
 export type SuggestionEffort = "quick-win" | "moderate" | "consider";
@@ -130,13 +131,60 @@ export interface Suggestion {
   keyword?: string;
 }
 
+/** v2: Represents an intelligently detected transferable skill from the candidate's background */
+export interface TransferableSkill {
+  /** What the candidate has (resume evidence) */
+  from: string;
+  /** What the job requires (JD term) */
+  to: string;
+  /** Confidence of the mapping */
+  confidence: "high" | "medium" | "low";
+  /** One-sentence explanation of why this maps */
+  explanation: string;
+}
+
+/** v2: Per-dimension weighted score with a human-readable rationale */
+export interface ScoreBreakdownItem {
+  /** Dimension name e.g. "Required Skills" */
+  dimension: string;
+  /** 0..1 weight fraction */
+  weight: number;
+  /** Raw dimension score 0..100 */
+  rawScore: number;
+  /** rawScore * weight, rounded to 1 decimal */
+  weightedScore: number;
+  /** One sentence explaining the score */
+  rationale: string;
+}
+
 export interface MatchAnalysis {
-  overall: number; // 0..100
-  categories: MatchCategory[];
-  matchedKeywords: string[];
-  missingKeywords: string[];
-  suggestions: Suggestion[];
-  fitSummary: string;
+  // ---- v1 fields (backward-compatible) ----
+  overall: number; // 0..100 weighted total
+  categories: MatchCategory[]; // existing UI bars
+  matchedKeywords: string[]; // skills present in both resume + JD
+  missingKeywords: string[]; // REQUIRED skills absent from resume (score impact)
+  suggestions: Suggestion[]; // ranked improvement actions
+  fitSummary: string; // one-paragraph narrative
+
+  // ---- v2 fields (new rich sections) ----
+  /** 3-5 concrete resume evidence points for why the candidate is a strong match */
+  whyStrongMatch?: string[];
+  /** REQUIRED qualifications not found in resume — directly impacts score */
+  missingCritical?: string[];
+  /** PREFERRED / nice-to-have skills not in resume — recommended but never penalized */
+  missingPreferred?: string[];
+  /** Per-dimension weighted score table with rationale */
+  scoreBreakdown?: ScoreBreakdownItem[];
+  /** Concrete resume strengths highlighted from the profile */
+  resumeStrengths?: string[];
+  /** Ranked list of high-impact improvement areas (non-suggestion narrative) */
+  improvementOpportunities?: string[];
+  /** Intelligently detected transferable experience mappings */
+  transferableSkills?: TransferableSkill[];
+  /** Realistic ATS score estimate after applying top suggestions */
+  expectedScoreAfterTailoring?: number;
+  /** Discriminant: "v2" when the new engine produced this analysis */
+  analysisVersion?: "v1" | "v2";
 }
 
 // ---- Resume tailoring ----

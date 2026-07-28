@@ -24,6 +24,16 @@ import {
   Wand2,
   Mail,
   Loader2,
+  TrendingUp,
+  Award,
+  Star,
+  ArrowUpRight,
+  ShieldAlert,
+  ShieldCheck,
+  Shuffle,
+  Target,
+  XCircle,
+  Info,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -57,6 +67,8 @@ import type {
   MatchCategory,
   Suggestion,
   SuggestionEffort,
+  TransferableSkill,
+  ScoreBreakdownItem,
 } from "@/types";
 
 /* ------------------------------------------------------------------ */
@@ -534,6 +546,7 @@ function ResultsView({
 }) {
   const { job, analysis, matchScore } = result;
   const color = scoreColor(matchScore);
+  const isV2 = analysis.analysisVersion === "v2";
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-8 md:px-6">
@@ -556,25 +569,76 @@ function ResultsView({
       </div>
 
       <div className="grid gap-6 lg:grid-cols-5">
-        {/* Left: job summary */}
+        {/* Left: job summary (sticky) */}
         <div className="lg:col-span-2">
           <JobSummaryCard job={job} />
         </div>
 
-        {/* Right: ATS analysis */}
-        <div className="lg:col-span-3 space-y-6">
+        {/* Right: rich ATS analysis */}
+        <div className="lg:col-span-3 space-y-5">
+          {/* 1. Score hero */}
           <MatchScoreCard
             overall={matchScore}
             color={color}
             fitSummary={analysis.fitSummary}
           />
+
+          {/* 2. Why You're a Strong Match (v2 only) */}
+          {isV2 && analysis.whyStrongMatch && analysis.whyStrongMatch.length > 0 && (
+            <WhyStrongMatchCard bullets={analysis.whyStrongMatch} />
+          )}
+
+          {/* 3. ATS Score Breakdown (v2 only) */}
+          {isV2 && analysis.scoreBreakdown && analysis.scoreBreakdown.length > 0 && (
+            <ScoreBreakdownCard breakdown={analysis.scoreBreakdown} />
+          )}
+
+          {/* 4 + 5. Missing Critical vs Preferred (v2) — fallback to old KeywordsCard */}
+          {isV2 ? (
+            <>
+              <CriticalMissingCard
+                critical={analysis.missingCritical ?? analysis.missingKeywords}
+                matched={analysis.matchedKeywords}
+              />
+              {(analysis.missingPreferred ?? []).length > 0 && (
+                <PreferredMissingCard preferred={analysis.missingPreferred!} />
+              )}
+            </>
+          ) : (
+            <KeywordsCard
+              matched={analysis.matchedKeywords}
+              missing={analysis.missingKeywords}
+            />
+          )}
+
+          {/* 6. Transferable Skills (v2 only) */}
+          {isV2 && analysis.transferableSkills && analysis.transferableSkills.length > 0 && (
+            <TransferableSkillsCard skills={analysis.transferableSkills} />
+          )}
+
+          {/* 7. Resume Strengths (v2 only) */}
+          {isV2 && analysis.resumeStrengths && analysis.resumeStrengths.length > 0 && (
+            <ResumeStrengthsCard strengths={analysis.resumeStrengths} />
+          )}
+
+          {/* 8. Category Breakdown */}
           <CategoryBreakdownCard categories={analysis.categories} />
-          <KeywordsCard
-            matched={analysis.matchedKeywords}
-            missing={analysis.missingKeywords}
-          />
+
+          {/* 9. Improvement Opportunities / Suggestions */}
+          {isV2 && analysis.improvementOpportunities && analysis.improvementOpportunities.length > 0 && (
+            <ImprovementOpportunitiesCard opportunities={analysis.improvementOpportunities} />
+          )}
           {analysis.suggestions?.length > 0 && (
             <SuggestionsCard suggestions={analysis.suggestions} />
+          )}
+
+          {/* 10. Expected Score After Tailoring (v2 only) */}
+          {isV2 && analysis.expectedScoreAfterTailoring != null && (
+            <ExpectedScoreCard
+              current={matchScore}
+              expected={analysis.expectedScoreAfterTailoring}
+              onTailor={onTailor}
+            />
           )}
         </div>
       </div>
@@ -795,6 +859,383 @@ function MatchScoreCard({
 }
 
 /* ------------------------------------------------------------------ */
+/* v2: Why You're a Strong Match                                       */
+/* ------------------------------------------------------------------ */
+
+function WhyStrongMatchCard({ bullets }: { bullets: string[] }) {
+  return (
+    <Card className="border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/50 dark:bg-emerald-500/5">
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-base text-emerald-700 dark:text-emerald-400">
+          <ShieldCheck className="size-4" />
+          Why You&apos;re a Strong Match
+        </CardTitle>
+        <CardDescription>
+          Evidence-based reasons from your actual resume.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <ul className="space-y-2.5">
+          {bullets.map((b, i) => (
+            <li key={i} className="flex gap-3 text-sm leading-relaxed">
+              <CheckCircle2 className="size-4 mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <span className="text-foreground">{b}</span>
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* v2: ATS Score Breakdown table                                       */
+/* ------------------------------------------------------------------ */
+
+function ScoreBreakdownCard({ breakdown }: { breakdown: ScoreBreakdownItem[] }) {
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Target className="size-4 text-muted-foreground" />
+          ATS Score Breakdown
+        </CardTitle>
+        <CardDescription>
+          Every point is explained. Each dimension shows exactly why it was scored.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b text-xs text-muted-foreground">
+                <th className="text-left pb-2 font-semibold">Dimension</th>
+                <th className="text-center pb-2 font-semibold w-16">Weight</th>
+                <th className="text-center pb-2 font-semibold w-16">Score</th>
+                <th className="text-center pb-2 font-semibold w-20">Weighted</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {breakdown.map((item) => (
+                <tr key={item.dimension}>
+                  <td className="py-2.5 pr-3">
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <div className="flex items-center gap-1.5 cursor-help">
+                            <span className="font-medium">{item.dimension}</span>
+                            <Info className="size-3 text-muted-foreground/60" />
+                          </div>
+                        </TooltipTrigger>
+                        <TooltipContent side="right" className="max-w-[260px]">
+                          <p>{item.rationale}</p>
+                        </TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+                  </td>
+                  <td className="text-center text-muted-foreground py-2.5">
+                    {Math.round(item.weight * 100)}%
+                  </td>
+                  <td className="text-center font-bold py-2.5" style={{ color: scoreColor(item.rawScore) }}>
+                    {item.rawScore}
+                  </td>
+                  <td className="text-center py-2.5">
+                    <span className="inline-block rounded-full px-2 py-0.5 text-xs font-semibold bg-muted">
+                      {item.weightedScore}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* v2: Missing Critical Skills                                         */
+/* ------------------------------------------------------------------ */
+
+function CriticalMissingCard({
+  critical,
+  matched,
+}: {
+  critical: string[];
+  matched: string[];
+}) {
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base">Keyword Match</CardTitle>
+        <CardDescription>
+          {matched.length} matched · {critical.length} required skills missing.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div>
+          <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">
+            <CheckCircle2 className="size-3.5" />
+            Matched ({matched.length})
+          </div>
+          {matched.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No matched keywords.</p>
+          ) : (
+            <div className="flex flex-wrap gap-1.5">
+              {matched.map((k, i) => (
+                <Badge
+                  key={i}
+                  variant="outline"
+                  className="border-emerald-300 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/30 font-normal"
+                >
+                  {k}
+                </Badge>
+              ))}
+            </div>
+          )}
+        </div>
+        <Separator />
+        <div>
+          <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-red-600 dark:text-red-400">
+            <ShieldAlert className="size-3.5" />
+            Missing Critical Skills ({critical.length})
+          </div>
+          <p className="mb-2 text-xs text-muted-foreground">
+            These are <strong>required</strong> qualifications — gaps here directly reduce your ATS score.
+          </p>
+          {critical.length === 0 ? (
+            <p className="text-sm text-emerald-600 dark:text-emerald-400 font-medium">
+              ✓ No critical skill gaps detected.
+            </p>
+          ) : (
+            <div className="flex flex-wrap gap-1.5">
+              {critical.map((k, i) => (
+                <Badge
+                  key={i}
+                  variant="outline"
+                  className="border-red-300 bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-400 dark:border-red-500/30 font-normal"
+                >
+                  <XCircle className="size-2.5 mr-1" />
+                  {k}
+                </Badge>
+              ))}
+            </div>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* v2: Missing Preferred Skills (never penalized)                      */
+/* ------------------------------------------------------------------ */
+
+function PreferredMissingCard({ preferred }: { preferred: string[] }) {
+  return (
+    <Card className="border-amber-200 dark:border-amber-500/30 bg-amber-50/40 dark:bg-amber-500/5">
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-base text-amber-700 dark:text-amber-400">
+          <Star className="size-4" />
+          Missing Preferred Skills
+        </CardTitle>
+        <CardDescription>
+          These are <strong>optional</strong> — your score was <strong>not penalized</strong> for missing them. Adding them is a bonus.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="flex flex-wrap gap-1.5">
+          {preferred.map((k, i) => (
+            <Badge
+              key={i}
+              variant="outline"
+              className="border-amber-300 bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/30 font-normal"
+            >
+              {k}
+            </Badge>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* v2: Transferable Skills                                             */
+/* ------------------------------------------------------------------ */
+
+function confidenceColor(confidence: "high" | "medium" | "low") {
+  switch (confidence) {
+    case "high":
+      return "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/30";
+    case "medium":
+      return "bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-400 border-blue-200 dark:border-blue-500/30";
+    case "low":
+      return "bg-slate-100 text-slate-700 dark:bg-slate-500/15 dark:text-slate-300 border-slate-200 dark:border-slate-500/30";
+  }
+}
+
+function TransferableSkillsCard({ skills }: { skills: TransferableSkill[] }) {
+  return (
+    <Card className="border-blue-200 dark:border-blue-500/30 bg-blue-50/40 dark:bg-blue-500/5">
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-base text-blue-700 dark:text-blue-400">
+          <Shuffle className="size-4" />
+          Transferable Experience Detected
+        </CardTitle>
+        <CardDescription>
+          Your background maps to job requirements even without exact keyword matches.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {skills.map((s, i) => (
+          <div key={i} className="rounded-lg border bg-background p-3 space-y-1.5">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-sm font-medium text-muted-foreground">{s.from}</span>
+              <ArrowRight className="size-3.5 shrink-0 text-blue-500" />
+              <span className="text-sm font-semibold text-foreground">{s.to}</span>
+              <Badge variant="outline" className={`text-[10px] font-medium ${confidenceColor(s.confidence)}`}>
+                {s.confidence} confidence
+              </Badge>
+            </div>
+            <p className="text-xs text-muted-foreground leading-relaxed">{s.explanation}</p>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* v2: Resume Strengths                                                */
+/* ------------------------------------------------------------------ */
+
+function ResumeStrengthsCard({ strengths }: { strengths: string[] }) {
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Award className="size-4 text-primary" />
+          Resume Strengths
+        </CardTitle>
+        <CardDescription>
+          Specific highlights from your profile that stand out to this employer.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <ul className="space-y-2">
+          {strengths.map((s, i) => (
+            <li key={i} className="flex gap-2.5 text-sm">
+              <Star className="size-3.5 mt-0.5 shrink-0 text-amber-500 fill-amber-500" />
+              <span>{s}</span>
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* v2: Improvement Opportunities                                       */
+/* ------------------------------------------------------------------ */
+
+function ImprovementOpportunitiesCard({ opportunities }: { opportunities: string[] }) {
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-base">
+          <TrendingUp className="size-4 text-primary" />
+          Improvement Opportunities
+        </CardTitle>
+        <CardDescription>
+          Ranked actions that will boost your match score the most.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <ol className="space-y-2">
+          {opportunities.map((o, i) => (
+            <li key={i} className="flex gap-3 text-sm">
+              <span className="shrink-0 inline-flex size-5 items-center justify-center rounded-full bg-primary/10 text-primary text-xs font-bold">
+                {i + 1}
+              </span>
+              <span className="text-muted-foreground">{o}</span>
+            </li>
+          ))}
+        </ol>
+      </CardContent>
+    </Card>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* v2: Expected Score After Tailoring                                  */
+/* ------------------------------------------------------------------ */
+
+function ExpectedScoreCard({
+  current,
+  expected,
+  onTailor,
+}: {
+  current: number;
+  expected: number;
+  onTailor: () => void;
+}) {
+  const gain = expected - current;
+  const currentColor = scoreColor(current);
+  const expectedColor = scoreColor(expected);
+
+  return (
+    <Card className="border-primary/30 bg-primary/5">
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-base">
+          <ArrowUpRight className="size-4 text-primary" />
+          Expected Score After Tailoring
+        </CardTitle>
+        <CardDescription>
+          Realistic estimate if you apply the top improvement suggestions.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="flex items-center gap-4 mb-4">
+          <div className="text-center">
+            <div className="text-2xl font-bold tabular-nums" style={{ color: currentColor }}>{current}</div>
+            <div className="text-xs text-muted-foreground mt-0.5">Current</div>
+          </div>
+          <div className="flex-1 relative">
+            <div className="h-2 rounded-full bg-muted overflow-hidden">
+              <div
+                className="h-full rounded-full transition-all"
+                style={{ width: `${current}%`, backgroundColor: currentColor }}
+              />
+            </div>
+            <div
+              className="absolute top-0 h-2 rounded-full opacity-30"
+              style={{ left: `${current}%`, right: `${100 - expected}%`, backgroundColor: expectedColor }}
+            />
+          </div>
+          <div className="text-center">
+            <div className="text-2xl font-bold tabular-nums" style={{ color: expectedColor }}>{expected}</div>
+            <div className="text-xs text-muted-foreground mt-0.5">Expected</div>
+          </div>
+        </div>
+        <div className="flex items-center justify-between">
+          <span className="text-sm text-muted-foreground">
+            Applying suggestions could add 
+            <span className="font-semibold text-foreground">+{gain} points</span> to your score.
+          </span>
+          <Button size="sm" onClick={onTailor}>
+            <Wand2 className="size-3.5" />
+            Tailor Now
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /* Category breakdown                                                  */
 /* ------------------------------------------------------------------ */
 
@@ -825,7 +1266,7 @@ function CategoryBreakdownCard({ categories }: { categories: MatchCategory[] }) 
                         </span>
                       </TooltipTrigger>
                       <TooltipContent>
-                        <p>Category weight in overall score</p>
+                        <p>{cat.rationale ?? "Category weight in overall score"}</p>
                       </TooltipContent>
                     </Tooltip>
                   </TooltipProvider>
@@ -855,7 +1296,7 @@ function CategoryBreakdownCard({ categories }: { categories: MatchCategory[] }) 
 }
 
 /* ------------------------------------------------------------------ */
-/* Keywords card                                                       */
+/* Keywords card (v1 fallback only)                                    */
 /* ------------------------------------------------------------------ */
 
 function KeywordsCard({

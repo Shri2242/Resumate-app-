@@ -106,7 +106,7 @@
           <div id="qualifications-list" class="qualifications-list"></div>
         </div>
 
-        <!-- Missing Keywords -->
+        <!-- Missing Keywords (v1 fallback / combined) -->
         <div class="info-section" id="missing-section">
           <h3 class="section-title">
             <span class="section-icon">⚠</span>
@@ -134,6 +134,69 @@
           <div id="company-reviews-loading" class="spinner-small hidden"></div>
           <div id="company-reviews-list" class="reviews-list"></div>
           <p class="reviews-footer">Data via Google Search • Glassdoor & AmbitionBox</p>
+        </div>
+
+        <!-- ============================================================ -->
+        <!-- v2 ATS Analysis Sections (shown only when analysisVersion=v2) -->
+        <!-- ============================================================ -->
+
+        <!-- Why You're a Strong Match -->
+        <div class="info-section hidden" id="why-match-section">
+          <h3 class="section-title" style="color: var(--success, #16a34a)">
+            <span class="section-icon">🛡️</span>
+            Why You're a Strong Match
+          </h3>
+          <ul id="why-match-list" class="why-match-list"></ul>
+        </div>
+
+        <!-- Missing Critical Skills (required — impacts score) -->
+        <div class="info-section hidden" id="critical-missing-section">
+          <h3 class="section-title" style="color: #dc2626">
+            <span class="section-icon">🚨</span>
+            Missing Critical Skills
+          </h3>
+          <p class="section-note" style="color: var(--text-muted); font-size: 11px; margin-bottom: 6px;">
+            Required qualifications — these gaps directly reduce your ATS score.
+          </p>
+          <div id="critical-missing-list" class="missing-list"></div>
+        </div>
+
+        <!-- Missing Preferred Skills (optional — NOT penalized) -->
+        <div class="info-section hidden" id="preferred-missing-section">
+          <h3 class="section-title" style="color: #d97706">
+            <span class="section-icon">⭐</span>
+            Missing Preferred Skills
+          </h3>
+          <p class="section-note" style="color: var(--text-muted); font-size: 11px; margin-bottom: 6px;">
+            Optional — <strong>your score was NOT penalized</strong> for these. Adding them is a bonus only.
+          </p>
+          <div id="preferred-missing-list" class="missing-list"></div>
+        </div>
+
+        <!-- Transferable Skills -->
+        <div class="info-section hidden" id="transferable-section">
+          <h3 class="section-title" style="color: #2563eb">
+            <span class="section-icon">🔀</span>
+            Transferable Experience Detected
+          </h3>
+          <p class="section-note" style="color: var(--text-muted); font-size: 11px; margin-bottom: 6px;">
+            Your background maps to job requirements even without exact keyword matches.
+          </p>
+          <div id="transferable-list" class="transferable-list"></div>
+        </div>
+
+        <!-- Expected Score After Tailoring -->
+        <div class="info-section hidden" id="expected-score-section">
+          <h3 class="section-title">
+            <span class="section-icon">📈</span>
+            Expected Score After Tailoring
+          </h3>
+          <div class="expected-score-row">
+            <span class="expected-score-current" id="expected-current">—</span>
+            <span class="expected-score-arrow">→</span>
+            <span class="expected-score-target" id="expected-target">—</span>
+          </div>
+          <p id="expected-score-note" class="section-note" style="color: var(--text-muted); font-size: 11px; margin-top: 4px;"></p>
         </div>
       </div>
 

@@ -1228,3 +1228,95 @@ body {
   animation: spin 1s linear infinite;
   margin: 0 auto;
 }
+
+/* ─────────────────────────────────────────────
+   v2 ATS Analysis — New Section Styles
+   ───────────────────────────────────────────── */
+
+.why-match-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.why-match-list li {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-bottom: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.transferable-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.transferable-item {
+  background: var(--bg-secondary);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+
+.transferable-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 3px;
+}
+
+.transferable-from {
+  color: var(--text-muted);
+}
+
+.transferable-arrow {
+  color: #2563eb;
+  font-weight: 600;
+}
+
+.transferable-to {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.transferable-conf {
+  border-radius: 4px;
+  padding: 0 5px;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.transferable-explanation {
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.expected-score-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0 4px;
+}
+
+.expected-score-current {
+  font-size: 20px;
+  font-weight: 800;
+  tabular-nums: all;
+}
+
+.expected-score-arrow {
+  font-size: 16px;
+  color: var(--text-muted);
+}
+
+.expected-score-target {
+  font-size: 20px;
+  font-weight: 800;
+  tabular-nums: all;
+}

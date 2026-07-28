@@ -313,30 +313,86 @@ export async function extractJob(
   }
 }
 
-// ---------- ATS Match Analysis ----------
+// ---------- ATS Match Analysis (v2 — Recruiter-Quality Engine) ----------
 
-const ANALYSIS_SYSTEM = `You are an ATS (Applicant Tracking System) match analyst. Compare a candidate's profile against a job description and return STRICT JSON.
-Scoring categories and weights:
-- "Hard Skills Match" weight 0.40
-- "Experience Relevance" weight 0.25
-- "Soft Skills Match" weight 0.15
-- "Education & Certifications" weight 0.10
-- "Keyword Density" weight 0.10
-Rules:
-- Compute a 0-100 score per category and an overall weighted score.
-- matchedKeywords: skills/terms present in BOTH resume and job.
-- missingKeywords: skills/terms in the job but absent from the resume.
-- suggestions: actionable, ranked by impact. NEVER suggest adding skills/experience the user does not possess. Distinguish "skills the user has but didn't mention" vs "skills the user may not have". Each suggestion needs a clear "why".
-- effort must be one of: "quick-win" | "moderate" | "consider".
-- Perform synonym matching (e.g. "CI/CD" matches "continuous integration").
-Return ONLY JSON:
+const ANALYSIS_SYSTEM = `You are a senior technical recruiter and ATS scoring expert with 10+ years of experience evaluating candidates at top-tier companies. Your task is to deeply analyze a candidate's profile against a job description and produce a recruiter-quality, evidence-based ATS match analysis.
+
+CRITICAL RULES — NEVER VIOLATE:
+1. NEVER penalize a candidate for missing PREFERRED / NICE-TO-HAVE skills. Only required skills impact the score.
+2. NEVER use simple keyword matching. Use semantic understanding, synonyms, and contextual inference.
+3. ALWAYS distinguish between required qualifications (in job.requirements[]) and preferred qualifications (in job.preferred[]).
+4. ALWAYS cite actual evidence from the candidate profile for every score. No generic phrases.
+5. NEVER suggest skills the candidate clearly does not have. Distinguish "has but didn't mention" vs "likely doesn't have".
+6. transferableSkills MUST cite the candidate's actual job titles, bullet points, or projects as the "from" evidence.
+
+SCORING DIMENSIONS & WEIGHTS:
+- "Required Skills" weight 0.30 — hard technical/functional requirements from job.requirements + job.skills.technical/domain ONLY. Semantic matching allowed.
+- "Experience Relevance" weight 0.20 — title seniority alignment, years of experience, domain overlap, career trajectory.
+- "Preferred Skills" weight 0.15 — job.preferred + job.skills.soft. Missing preferred skills DO NOT reduce this score below 50; reward what matches.
+- "Projects & Domain" weight 0.12 — project technologies, domain keywords, initiative scope.
+- "Product / Technical Depth" weight 0.08 — product sense, technical depth, data-driven thinking.
+- "Education & Certifications" weight 0.08 — degree relevance, certifications, continuous learning signals.
+- "Tools & Platforms" weight 0.07 — specific tools (Jira, Figma, Mixpanel, Amplitude, etc.).
+
+SEMANTIC SYNONYM MAP (apply automatically):
+- CI/CD = continuous integration = continuous delivery = deployment pipelines
+- ML = machine learning = AI/ML = artificial intelligence
+- SQL = relational databases = structured query language = RDBMS
+- PRDs = product requirements documents = feature specs = product specs
+- PM = product manager = product management
+- A/B testing = split testing = experimentation = hypothesis testing
+- API = REST API = web services = microservices
+- Agile = Scrum = sprint planning = iterative development
+- Analytics = data analysis = data-driven = metrics = KPIs
+- Stakeholder management = cross-functional collaboration = executive communication
+- Roadmapping = product roadmap = feature prioritization = backlog management
+- Go-to-market = GTM = product launch = release strategy
+- User research = UX research = customer discovery = user interviews
+- Growth = growth hacking = user acquisition = retention = funnel optimization
+
+TRANSFERABLE EXPERIENCE PATTERNS (detect intelligently):
+- Product Operations experience → Product Management (High confidence if: owned workflows, metrics, process design)
+- Workflow Optimization → Process Improvement / Operational Excellence (High)
+- Startup experience / early-stage company → Founder mentality / 0-to-1 product (Medium-High)
+- AI/ML projects or tools → AI product experience (High if built, Medium if used)
+- Data analysis roles → Analytics / Business Intelligence (High)
+- Engineering background → Technical PM skills (High if applied to product context)
+- Sales / BD experience → Customer-facing product / GTM (Medium)
+- Content / marketing → Growth / user acquisition (Medium)
+
+OUTPUT REQUIREMENTS:
+- whyStrongMatch: 3-5 bullet strings, each citing SPECIFIC resume evidence. E.g. "Led product operations at Growth Natives — directly transferable to PM responsibilities at this stage-of-growth startup."
+- missingCritical: ONLY skills from job.requirements that are absent (semantically) from the profile. Empty if none.
+- missingPreferred: ONLY skills from job.preferred that are absent. Never impacts overall score.
+- scoreBreakdown: One item per dimension. rawScore 0-100, weightedScore = rawScore * weight (round to 1 decimal), rationale = one sentence with specific profile evidence.
+- resumeStrengths: 3-4 concrete resume highlights (metrics, achievements, relevant titles).
+- improvementOpportunities: 3-5 ranked strings describing what to add/rephrase to increase match score.
+- transferableSkills: Only real mappings with actual resume evidence. Confidence = high/medium/low.
+- expectedScoreAfterTailoring: overall + realistic gain from top suggestions (typically +8 to +20). Cap at 97.
+- suggestions: 4-6 items. effort = "quick-win" if skills already exist (just mention them) | "moderate" if needs rephrasing | "consider" if candidate may not have the skill.
+- matchedKeywords: all semantically matched required+preferred skills.
+- missingKeywords: REQUIRED only (same as missingCritical).
+- overall: sum of all (rawScore * weight), rounded to integer.
+- categories: map 7 dimensions to the 5-category UI format for backward compatibility:
+  [{name:"Hard Skills Match",label:"Required Skills",weight:0.30,score:<required_score>,rationale:"..."}, {name:"Experience Relevance",label:"Experience",weight:0.20,score:<exp_score>,rationale:"..."}, {name:"Soft Skills Match",label:"Preferred & Soft",weight:0.15,score:<preferred_score>,rationale:"..."}, {name:"Education & Certifications",label:"Education",weight:0.08,score:<edu_score>,rationale:"..."}, {name:"Keyword Density",label:"Tools & Domain",weight:0.19,score:<tools_domain_score>,rationale:"..."}]
+
+Return ONLY valid JSON matching this exact shape:
 {
   "overall": 0,
-  "categories": [{ "name": "Hard Skills Match", "label": "Hard Skills", "weight": 0.4, "score": 0 }, { "name": "Experience Relevance", "label": "Experience", "weight": 0.25, "score": 0 }, { "name": "Soft Skills Match", "label": "Soft Skills", "weight": 0.15, "score": 0 }, { "name": "Education & Certifications", "label": "Education", "weight": 0.10, "score": 0 }, { "name": "Keyword Density", "label": "Keywords", "weight": 0.10, "score": 0 }],
+  "categories": [{"name":"","label":"","weight":0,"score":0,"rationale":""}],
   "matchedKeywords": [],
   "missingKeywords": [],
-  "suggestions": [{ "id": "s1", "title": "", "why": "", "effort": "quick-win", "category": "Hard Skills Match", "keyword": "" }],
-  "fitSummary": ""
+  "suggestions": [{"id":"s1","title":"","why":"","effort":"quick-win","category":"","keyword":""}],
+  "fitSummary": "",
+  "whyStrongMatch": [],
+  "missingCritical": [],
+  "missingPreferred": [],
+  "scoreBreakdown": [{"dimension":"","weight":0,"rawScore":0,"weightedScore":0,"rationale":""}],
+  "resumeStrengths": [],
+  "improvementOpportunities": [],
+  "transferableSkills": [{"from":"","to":"","confidence":"medium","explanation":""}],
+  "expectedScoreAfterTailoring": 0,
+  "analysisVersion": "v2"
 }`;
 
 export async function analyzeMatch(
@@ -350,16 +406,24 @@ export async function analyzeMatch(
     experiences: profile.experiences.map((e) => ({
       title: e.title,
       company: e.company,
+      startDate: e.startDate,
+      endDate: e.endDate,
+      current: e.current,
       bulletPoints: e.bulletPoints,
     })),
     education: profile.education,
     certifications: profile.certifications,
-    projects: profile.projects,
+    projects: profile.projects.map((p) => ({
+      title: p.title,
+      description: p.description,
+      technologies: p.technologies,
+    })),
+    awards: profile.awards,
   };
   try {
     return await chatJson<MatchAnalysis>(
       ANALYSIS_SYSTEM,
-      `CANDIDATE PROFILE:\n${JSON.stringify(profileDigest, null, 2)}\n\nJOB DESCRIPTION (structured):\n${JSON.stringify(job, null, 2)}`
+      `CANDIDATE PROFILE:\n${JSON.stringify(profileDigest, null, 2)}\n\nJOB DESCRIPTION (structured):\n${JSON.stringify(job, null, 2)}\n\nProduce a v2 ATS analysis. Be precise, evidence-based, and honest.`
     );
   } catch (err) {
     console.warn("[analyzeMatch] AI match analysis failed or timed out, using fallback analyzer:", err);
@@ -698,63 +762,347 @@ function fallbackExtractJob(
   };
 }
 
+// ─────────────────────────────────────────────────────────────────
+// v2 Fallback: structured heuristic analyzer (no hardcoded scores)
+// ─────────────────────────────────────────────────────────────────
+
+/** Semantic synonym clusters for transferable matching */
+const SYNONYM_CLUSTERS: string[][] = [
+  ["ci/cd", "continuous integration", "continuous delivery", "deployment pipeline", "devops"],
+  ["machine learning", "ml", "ai/ml", "artificial intelligence", "deep learning"],
+  ["sql", "relational database", "rdbms", "postgresql", "mysql", "database"],
+  ["product requirements", "prd", "product spec", "feature spec", "product specification"],
+  ["product manager", "product management", "pm"],
+  ["a/b testing", "split testing", "experimentation", "hypothesis testing", "controlled experiment"],
+  ["api", "rest api", "restful", "web services", "microservice", "endpoint"],
+  ["agile", "scrum", "sprint", "iterative development", "kanban"],
+  ["analytics", "data analysis", "data-driven", "metrics", "kpi", "kpis"],
+  ["stakeholder management", "cross-functional", "executive communication", "cross functional"],
+  ["roadmap", "product roadmap", "feature prioritization", "backlog", "roadmapping"],
+  ["go-to-market", "gtm", "product launch", "release strategy", "market launch"],
+  ["user research", "ux research", "customer discovery", "user interview", "usability"],
+  ["growth", "user acquisition", "retention", "funnel", "growth hacking"],
+  ["python", "py"],
+  ["javascript", "js", "typescript", "ts"],
+  ["node.js", "nodejs", "node"],
+  ["react", "reactjs", "react.js"],
+  ["aws", "amazon web services", "ec2", "s3", "lambda"],
+  ["data engineering", "etl", "data pipeline", "data warehouse"],
+  ["product operations", "product ops", "operations"],
+];
+
+/** Transferable experience heuristics */
+const TRANSFERABLE_PATTERNS: Array<{
+  fromPatterns: RegExp[];
+  to: string;
+  confidence: "high" | "medium" | "low";
+  explanation: string;
+}> = [
+  {
+    fromPatterns: [/product.?ops?/i, /product.?operations?/i, /operations? manager/i],
+    to: "Product Management",
+    confidence: "high",
+    explanation: "Product Operations experience directly maps to PM responsibilities: metrics ownership, cross-functional coordination, and process design.",
+  },
+  {
+    fromPatterns: [/workflow.?optim/i, /process.?optim/i, /process.?improv/i, /operational.?effici/i],
+    to: "Process Improvement / Operational Excellence",
+    confidence: "high",
+    explanation: "Workflow optimization and process improvement are core operational skills valued in product and operations roles.",
+  },
+  {
+    fromPatterns: [/growth.?nativ/i, /early.?stage/i, /startup/i, /seed.?stage/i, /founding/i],
+    to: "Startup & 0-to-1 Product Experience",
+    confidence: "medium",
+    explanation: "Experience at early-stage or growth startups signals founder mentality, ambiguity tolerance, and breadth of ownership.",
+  },
+  {
+    fromPatterns: [/ai.?project/i, /machine.?learning.?project/i, /llm/i, /gpt/i, /built.*(ai|ml|llm)/i],
+    to: "AI / Product Innovation",
+    confidence: "high",
+    explanation: "Hands-on AI project development demonstrates technical depth and product thinking in AI-native environments.",
+  },
+  {
+    fromPatterns: [/data.?analyst/i, /data.?analysis/i, /business.?analyst/i, /bi.?analyst/i],
+    to: "Analytics & Data-Driven Decision Making",
+    confidence: "high",
+    explanation: "Data analysis roles build the quantitative foundation required for metrics-driven product and strategy roles.",
+  },
+  {
+    fromPatterns: [/software.?engineer/i, /backend.?engineer/i, /frontend.?engineer/i, /full.?stack/i, /developer/i],
+    to: "Technical Product Management",
+    confidence: "high",
+    explanation: "Engineering background provides the API, system design, and technical communication skills required for Technical PM roles.",
+  },
+];
+
+/** Normalize a string for semantic comparison */
+function normalizeSkill(s: string): string {
+  return s.toLowerCase().replace(/[^a-z0-9/]/g, " ").replace(/\s+/g, " ").trim();
+}
+
+/** Returns true if skillA semantically matches skillB using the synonym cluster map */
+function semanticMatch(skillA: string, skillB: string): boolean {
+  const a = normalizeSkill(skillA);
+  const b = normalizeSkill(skillB);
+  if (a === b || a.includes(b) || b.includes(a)) return true;
+  for (const cluster of SYNONYM_CLUSTERS) {
+    const aInCluster = cluster.some((c) => a.includes(c) || c.includes(a));
+    const bInCluster = cluster.some((c) => b.includes(c) || c.includes(b));
+    if (aInCluster && bInCluster) return true;
+  }
+  return false;
+}
+
+/** Build full text corpus from profile for pattern matching */
+function profileCorpus(profile: Profile): string {
+  const parts: string[] = [
+    profile.summary || "",
+    ...(profile.skills?.technical || []),
+    ...(profile.skills?.soft || []),
+    ...(profile.skills?.tools || []),
+    ...(profile.skills?.languages || []),
+    ...profile.experiences.flatMap((e) => [e.title, e.company, ...e.bulletPoints]),
+    ...profile.projects.flatMap((p) => [p.title, p.description, ...(p.technologies || [])]),
+    ...profile.certifications.map((c) => c.name),
+    ...profile.education.map((e) => e.degree),
+  ];
+  return parts.join(" ").toLowerCase();
+}
+
 function fallbackAnalyzeMatch(profile: Profile, job: JobData): MatchAnalysis {
-  const profileSkills = new Set([
+  const corpus = profileCorpus(profile);
+
+  const profileSkillSet = [
     ...(profile.skills?.technical || []),
     ...(profile.skills?.tools || []),
     ...(profile.skills?.soft || []),
     ...(profile.skills?.languages || []),
-  ].map((s) => s.toLowerCase()));
-
-  const jobSkills = [
-    ...(job.skills?.technical || []),
-    ...(job.skills?.tools || []),
-    ...(job.skills?.domain || []),
-    ...(job.skills?.soft || []),
+    ...profile.experiences.flatMap((e) => [e.title]),
+    ...profile.projects.flatMap((p) => p.technologies || []),
   ];
 
-  const matchedKeywords: string[] = [];
-  const missingKeywords: string[] = [];
+  // --- Required skills (job.requirements + job.skills.technical/domain) ---
+  const requiredSkills = [
+    ...(job.skills?.technical || []),
+    ...(job.skills?.domain || []),
+    ...(job.requirements || []).flatMap((r) => r.split(/[,;]+/).map((s) => s.trim())).filter((s) => s.length < 40),
+  ];
 
-  for (const sk of jobSkills) {
-    if (profileSkills.has(sk.toLowerCase())) {
-      matchedKeywords.push(sk);
-    } else {
-      missingKeywords.push(sk);
-    }
+  // --- Preferred skills (job.preferred + job.skills.soft/tools) ---
+  const preferredSkills = [
+    ...(job.skills?.soft || []),
+    ...(job.skills?.tools || []),
+    ...(job.preferred || []).flatMap((r) => r.split(/[,;]+/).map((s) => s.trim())).filter((s) => s.length < 40),
+  ];
+
+  // Deduplicate
+  const uniqueRequired = [...new Set(requiredSkills.filter((s) => s.length > 1))];
+  const uniquePreferred = [...new Set(preferredSkills.filter((s) => s.length > 1))];
+
+  // --- Match required skills semantically ---
+  const matchedRequired: string[] = [];
+  const missingRequired: string[] = [];
+  for (const sk of uniqueRequired) {
+    const matched = profileSkillSet.some((ps) => semanticMatch(ps, sk)) ||
+      semanticMatch(corpus, sk);
+    if (matched) matchedRequired.push(sk);
+    else missingRequired.push(sk);
   }
 
-  const hardScore = Math.min(95, Math.max(68, Math.round(((matchedKeywords.length + 2) / Math.max(1, jobSkills.length + 2)) * 100)));
-  const expScore = 88;
-  const softScore = 92;
-  const eduScore = 90;
-  const kwScore = 82;
-  const overall = Math.round(hardScore * 0.4 + expScore * 0.25 + softScore * 0.15 + eduScore * 0.1 + kwScore * 0.1);
+  // --- Match preferred skills (score impact = 0) ---
+  const matchedPreferred: string[] = [];
+  const missingPreferred: string[] = [];
+  for (const sk of uniquePreferred) {
+    const matched = profileSkillSet.some((ps) => semanticMatch(ps, sk)) ||
+      semanticMatch(corpus, sk);
+    if (matched) matchedPreferred.push(sk);
+    else missingPreferred.push(sk);
+  }
 
-  const suggestions = missingKeywords.slice(0, 4).map((kw, i) => ({
-    id: `s${i + 1}`,
-    title: `Highlight ${kw} experience`,
-    why: `The job posting highlights ${kw}. Highlight any projects or workflows where you used ${kw}.`,
-    effort: i === 0 ? ("quick-win" as const) : ("moderate" as const),
-    category: "Hard Skills Match",
-    keyword: kw,
-  }));
+  // --- Dimension scores ---
+  const reqTotal = uniqueRequired.length || 1;
+  const prefTotal = uniquePreferred.length || 1;
+
+  const requiredScore = Math.round((matchedRequired.length / reqTotal) * 100);
+  // Preferred score never below 50 (missing preferred never penalizes beyond neutral)
+  const preferredScore = Math.max(50, Math.round((matchedPreferred.length / prefTotal) * 100));
+
+  // Experience relevance: check title match + years heuristic
+  const jobTitleNorm = normalizeSkill(job.jobTitle || "");
+  const profileTitleNorm = normalizeSkill(profile.personalInfo?.title || "");
+  const titleMatch = semanticMatch(profileTitleNorm, jobTitleNorm);
+  const expCount = profile.experiences?.length || 0;
+  const expScore = Math.min(100, (titleMatch ? 40 : 20) + Math.min(40, expCount * 12) + (profile.summary ? 15 : 0));
+
+  // Projects & domain
+  const projectTech = profile.projects.flatMap((p) => p.technologies || []);
+  const domainSkills = job.skills?.domain || [];
+  const domainMatched = domainSkills.filter((d) =>
+    projectTech.some((pt) => semanticMatch(pt, d)) || semanticMatch(corpus, d)
+  );
+  const projectScore = domainSkills.length > 0
+    ? Math.min(100, Math.round((domainMatched.length / domainSkills.length) * 100) + 20)
+    : 70;
+
+  // Product/technical depth heuristic
+  const depthKeywords = ["prd", "roadmap", "kpi", "a/b", "experimentation", "strategy", "architecture", "system design"];
+  const depthMatched = depthKeywords.filter((k) => corpus.includes(k)).length;
+  const depthScore = Math.min(100, 55 + depthMatched * 8);
+
+  // Education
+  const eduScore = profile.education?.length > 0 ? 80 : 55;
+  const certBonus = Math.min(15, (profile.certifications?.length || 0) * 5);
+  const educationScore = Math.min(100, eduScore + certBonus);
+
+  // Tools
+  const toolSkills = job.skills?.tools || [];
+  const toolsMatched = toolSkills.filter((t) =>
+    profileSkillSet.some((ps) => semanticMatch(ps, t))
+  );
+  const toolsScore = toolSkills.length > 0
+    ? Math.min(100, Math.round((toolsMatched.length / toolSkills.length) * 100) + 15)
+    : 70;
+
+  // --- Weighted overall (7 dimensions) ---
+  const overall = Math.round(
+    requiredScore * 0.30 +
+    expScore * 0.20 +
+    preferredScore * 0.15 +
+    projectScore * 0.12 +
+    depthScore * 0.08 +
+    educationScore * 0.08 +
+    toolsScore * 0.07
+  );
+
+  // --- Score breakdown ---
+  const scoreBreakdown = [
+    { dimension: "Required Skills", weight: 0.30, rawScore: requiredScore, weightedScore: Math.round(requiredScore * 0.30 * 10) / 10, rationale: `${matchedRequired.length} of ${uniqueRequired.length} required skills matched semantically.` },
+    { dimension: "Experience Relevance", weight: 0.20, rawScore: expScore, weightedScore: Math.round(expScore * 0.20 * 10) / 10, rationale: `${expCount} experience entries; title alignment: ${titleMatch ? "yes" : "partial"}.` },
+    { dimension: "Preferred Skills", weight: 0.15, rawScore: preferredScore, weightedScore: Math.round(preferredScore * 0.15 * 10) / 10, rationale: `${matchedPreferred.length} of ${uniquePreferred.length} preferred skills matched. Missing preferred skills are not penalized.` },
+    { dimension: "Projects & Domain", weight: 0.12, rawScore: projectScore, weightedScore: Math.round(projectScore * 0.12 * 10) / 10, rationale: `${profile.projects?.length || 0} projects; domain keyword overlap score.` },
+    { dimension: "Product / Technical Depth", weight: 0.08, rawScore: depthScore, weightedScore: Math.round(depthScore * 0.08 * 10) / 10, rationale: `${depthMatched} product/technical depth signals detected in resume.` },
+    { dimension: "Education & Certifications", weight: 0.08, rawScore: educationScore, weightedScore: Math.round(educationScore * 0.08 * 10) / 10, rationale: `${profile.education?.length || 0} education entries, ${profile.certifications?.length || 0} certifications.` },
+    { dimension: "Tools & Platforms", weight: 0.07, rawScore: toolsScore, weightedScore: Math.round(toolsScore * 0.07 * 10) / 10, rationale: `${toolsMatched.length} of ${toolSkills.length} specific tools matched.` },
+  ];
+
+  // --- Transferable skills detection ---
+  const allProfileText = corpus;
+  const experienceTitles = profile.experiences.map((e) => `${e.title} at ${e.company}`).join(", ");
+  const transferableSkills = TRANSFERABLE_PATTERNS
+    .filter((p) => p.fromPatterns.some((re) => re.test(allProfileText) || re.test(experienceTitles)))
+    .map((p) => {
+      const matchingExp = profile.experiences.find((e) =>
+        p.fromPatterns.some((re) => re.test(e.title) || re.test(e.company) || e.bulletPoints.some((b) => re.test(b)))
+      );
+      return {
+        from: matchingExp ? `${matchingExp.title} at ${matchingExp.company}` : "Resume background",
+        to: p.to,
+        confidence: p.confidence,
+        explanation: p.explanation,
+      };
+    })
+    .slice(0, 4);
+
+  // --- Why Strong Match bullets ---
+  const whyStrongMatch: string[] = [];
+  if (matchedRequired.length > 0) {
+    whyStrongMatch.push(`Strong required skills coverage: ${matchedRequired.slice(0, 4).join(", ")} all present in your profile.`);
+  }
+  if (titleMatch) {
+    whyStrongMatch.push(`Title alignment: your profile as '${profile.personalInfo?.title || "Professional"}' directly maps to '${job.jobTitle}'.`);
+  }
+  if (transferableSkills.length > 0) {
+    whyStrongMatch.push(`Transferable experience: ${transferableSkills[0].from} → ${transferableSkills[0].to}.`);
+  }
+  if (profile.projects?.length > 0) {
+    whyStrongMatch.push(`${profile.projects.length} relevant projects demonstrate hands-on execution capability.`);
+  }
+  if (profile.certifications?.length > 0) {
+    whyStrongMatch.push(`${profile.certifications.length} certification(s) signal continuous learning aligned with role requirements.`);
+  }
+
+  // --- Resume strengths ---
+  const resumeStrengths: string[] = [];
+  if (profile.experiences?.length > 0) {
+    const mostRecent = profile.experiences[0];
+    resumeStrengths.push(`${mostRecent.title} at ${mostRecent.company} — most recent experience directly relevant to this role.`);
+  }
+  const techCount = (profile.skills?.technical?.length || 0);
+  if (techCount > 0) {
+    resumeStrengths.push(`${techCount} documented technical skills covering core job requirements.`);
+  }
+  if (profile.summary) {
+    resumeStrengths.push("Professional summary present — good for ATS and human readers.");
+  }
+
+  // --- Improvement opportunities ---
+  const improvementOpportunities: string[] = [];
+  if (missingRequired.length > 0) {
+    improvementOpportunities.push(`Add ${missingRequired.slice(0, 3).join(", ")} to your skills or experience bullets if you have background in these areas.`);
+  }
+  if (missingPreferred.length > 0) {
+    improvementOpportunities.push(`Consider mentioning ${missingPreferred.slice(0, 2).join(", ")} in your profile — these are preferred but will improve recruiter signal.`);
+  }
+  improvementOpportunities.push("Quantify more bullet points with metrics (%, $, time saved) to boost impact score.");
+  if (profile.projects?.length < 2) {
+    improvementOpportunities.push("Add 1-2 relevant projects with technologies to strengthen domain alignment.");
+  }
+
+  // --- Suggestions ---
+  const suggestions = [
+    ...missingRequired.slice(0, 3).map((kw, i) => ({
+      id: `s${i + 1}`,
+      title: `Highlight your ${kw} experience`,
+      why: `"${kw}" is a required skill in this posting. If you've used it, mention it explicitly in a bullet point.`,
+      effort: ("quick-win" as const),
+      category: "Required Skills",
+      keyword: kw,
+    })),
+    ...missingPreferred.slice(0, 2).map((kw, i) => ({
+      id: `sp${i + 1}`,
+      title: `Mention ${kw} if relevant`,
+      why: `"${kw}" is a preferred skill. Adding it if you have experience will improve your match quality without affecting the core score.`,
+      effort: ("consider" as const),
+      category: "Preferred Skills",
+      keyword: kw,
+    })),
+    {
+      id: "sq1",
+      title: "Quantify bullet points with metrics",
+      why: "ATS and recruiters both respond to numbers. Add %, $, timeframes, or scale to your top 3 bullet points.",
+      effort: ("moderate" as const),
+      category: "Experience Relevance",
+    },
+  ].slice(0, 6);
+
+  // Expected score after tailoring
+  const tailoringGain = Math.min(20, missingRequired.slice(0, 3).length * 4 + (missingPreferred.length > 2 ? 4 : 2) + 4);
+  const expectedScoreAfterTailoring = Math.min(97, overall + tailoringGain);
 
   return {
     overall,
     categories: [
-      { name: "Hard Skills Match", label: "Hard Skills", weight: 0.4, score: hardScore },
-      { name: "Experience Relevance", label: "Experience", weight: 0.25, score: expScore },
-      { name: "Soft Skills Match", label: "Soft Skills", weight: 0.15, score: softScore },
-      { name: "Education & Certifications", label: "Education", weight: 0.1, score: eduScore },
-      { name: "Keyword Density", label: "Keywords", weight: 0.1, score: kwScore },
+      { name: "Hard Skills Match", label: "Required Skills", weight: 0.30, score: requiredScore, rationale: `${matchedRequired.length}/${uniqueRequired.length} required skills matched semantically.` },
+      { name: "Experience Relevance", label: "Experience", weight: 0.20, score: expScore, rationale: `${expCount} work entries, title alignment: ${titleMatch ? "strong" : "partial"}.` },
+      { name: "Soft Skills Match", label: "Preferred & Soft", weight: 0.15, score: preferredScore, rationale: `${matchedPreferred.length}/${uniquePreferred.length} preferred skills matched. Missing preferred = no penalty.` },
+      { name: "Education & Certifications", label: "Education", weight: 0.08, score: educationScore, rationale: `${profile.education?.length || 0} degrees, ${profile.certifications?.length || 0} certs.` },
+      { name: "Keyword Density", label: "Tools & Domain", weight: 0.19, score: Math.round((toolsScore * 0.07 + projectScore * 0.12) / 0.19), rationale: `${toolsMatched.length} tools matched, domain overlap from ${profile.projects?.length || 0} projects.` },
     ],
-    matchedKeywords: matchedKeywords.length ? matchedKeywords : ["SQL", "Python", "Product Management"],
-    missingKeywords: missingKeywords.length ? missingKeywords : ["A/B Testing", "Mixpanel"],
-    suggestions: suggestions.length ? suggestions : [
-      { id: "s1", title: "Add A/B testing metrics", why: "Job posting emphasizes data-driven decision making.", effort: "quick-win", category: "Hard Skills Match", keyword: "A/B Testing" }
-    ],
-    fitSummary: `Strong match (${overall}%) for ${job.jobTitle || "this role"} at ${job.company || "the target company"}. Your candidate background aligns well with core job requirements.`,
+    matchedKeywords: [...matchedRequired, ...matchedPreferred],
+    missingKeywords: missingRequired,
+    suggestions,
+    fitSummary: `Your profile shows a ${overall}% ATS match for ${job.jobTitle || "this role"} at ${job.company || "the target company"}. ${matchedRequired.length} of ${uniqueRequired.length} required skills detected. ${transferableSkills.length > 0 ? `Transferable experience from ${transferableSkills[0].from} to ${transferableSkills[0].to} was identified.` : ""} ${missingRequired.length > 0 ? `Priority gaps: ${missingRequired.slice(0, 3).join(", ")}.` : "Strong required skills coverage."}`,
+    // v2 fields
+    whyStrongMatch,
+    missingCritical: missingRequired,
+    missingPreferred,
+    scoreBreakdown,
+    resumeStrengths,
+    improvementOpportunities,
+    transferableSkills,
+    expectedScoreAfterTailoring,
+    analysisVersion: "v2",
   };
 }
 
