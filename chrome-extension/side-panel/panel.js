@@ -158,7 +158,8 @@ async function handleAnalyze() {
 function renderAnalysis(result) {
   const { analysis, job } = result;
   const score = Math.round(analysis.overall || 0);
-  const isV2 = analysis.analysisVersion === "v2";
+  const isV2 = analysis.analysisVersion === "v2" || analysis.analysisVersion === "v3";
+  const isV3 = analysis.analysisVersion === "v3";
 
   // Gauge
   const gauge = document.getElementById("gauge-fill");
@@ -168,7 +169,7 @@ function renderAnalysis(result) {
   gauge.setAttribute("class", `gauge-fill ${score >= 70 ? "high" : score >= 40 ? "medium" : "low"}`);
   document.getElementById("gauge-value").textContent = `${score}%`;
 
-  // Match description - v2 uses fitSummary, v1 uses keyword count
+  // Match description - v2/v3 uses fitSummary, v1 uses keyword count
   const matched = analysis.matchedKeywords?.length || 0;
   const missing = analysis.missingCritical?.length ?? analysis.missingKeywords?.length ?? 0;
   document.getElementById("match-description").textContent =
@@ -178,8 +179,12 @@ function renderAnalysis(result) {
         ? `Your resume has ${matched} out of ${matched + missing} keywords that appear in the job description.`
         : analysis.fitSummary || "";
 
-  // Skills (matched keywords shown as skill tags)
-  renderSkills(analysis.matchedKeywords);
+  // Skills (matched keywords shown as skill tags — supports v3 evidenceSkills)
+  if (isV3 && analysis.evidenceSkills) {
+    renderSkills(analysis.evidenceSkills);
+  } else {
+    renderSkills(analysis.matchedKeywords);
+  }
 
   // Key highlights (from job data)
   renderHighlights(job);
@@ -188,16 +193,30 @@ function renderAnalysis(result) {
   renderQualifications(job);
 
   if (isV2) {
-    // v2: separate required vs preferred missing
+    // v2/v3: separate required vs preferred missing
     document.getElementById("missing-section").classList.add("hidden");
     renderWhyMatch(analysis.whyStrongMatch);
     renderCriticalMissing(analysis.missingCritical ?? analysis.missingKeywords);
     renderPreferredMissing(analysis.missingPreferred);
     renderTransferable(analysis.transferableSkills);
     renderExpectedScore(score, analysis.expectedScoreAfterTailoring);
+
+    // v3 only sections
+    if (isV3) {
+      renderRecruiterConfidence(analysis.recruiterConfidence);
+      renderMatchBreakdown(analysis.matchBreakdown);
+      renderOptionalMissing(analysis.missingOptional);
+    } else {
+      document.getElementById("recruiter-confidence-section")?.classList.add("hidden");
+      document.getElementById("match-breakdown-section")?.classList.add("hidden");
+      document.getElementById("optional-missing-section")?.classList.add("hidden");
+    }
   } else {
     // v1 fallback: show the combined missing list
     renderMissing(analysis.missingKeywords);
+    document.getElementById("recruiter-confidence-section")?.classList.add("hidden");
+    document.getElementById("match-breakdown-section")?.classList.add("hidden");
+    document.getElementById("optional-missing-section")?.classList.add("hidden");
   }
 
   // Suggestions always show
@@ -315,14 +334,38 @@ function renderSkills(keywords) {
     container.innerHTML = '<span style="font-size:12px;color:var(--text-muted)">No matched skills</span>';
     return;
   }
-  // Show first 8 + "more"
+
+  // Detect if we have v3 EvidenceSkill objects
+  const isV3 = typeof keywords[0] === "object" && keywords[0] !== null && "type" in keywords[0];
+
   const visible = keywords.slice(0, 8);
-  for (const kw of visible) {
+  for (const item of visible) {
     const tag = document.createElement("span");
-    tag.className = "skill-tag";
-    tag.textContent = kw;
+    
+    if (isV3) {
+      const ev = item;
+      tag.className = "skill-tag v3-skill-tag";
+      tag.textContent = ev.name;
+      
+      // Color-coding based on verification type
+      if (ev.type === "explicit") {
+        tag.style.cssText = "background:#f0fdf4; color:#166534; border:1px solid #86efac;";
+      } else if (ev.type === "inferred") {
+        tag.style.cssText = "background:#eff6ff; color:#1e40af; border:1px solid #93c5fd;";
+      } else {
+        tag.style.cssText = "background:#fefce8; color:#854d0e; border:1px solid #fde047;";
+      }
+      
+      // Tooltip/title for evidence tracing
+      tag.title = `${ev.type.toUpperCase()} Match: ${ev.evidence}\nFound in: ${ev.foundIn.join(", ")}`;
+    } else {
+      tag.className = "skill-tag";
+      tag.textContent = item;
+    }
+    
     container.appendChild(tag);
   }
+
   if (keywords.length > 8) {
     const more = document.createElement("span");
     more.className = "skill-tag";
@@ -332,6 +375,85 @@ function renderSkills(keywords) {
     container.appendChild(more);
   }
 }
+
+// ---- v3: Recruiter Confidence ----
+function renderRecruiterConfidence(rc) {
+  const section = document.getElementById("recruiter-confidence-section");
+  if (!rc) {
+    section?.classList.add("hidden");
+    return;
+  }
+  section?.classList.remove("hidden");
+  
+  const starsEl = document.getElementById("rc-stars");
+  const scoreEl = document.getElementById("rc-score");
+  const reasonEl = document.getElementById("rc-reason");
+
+  const starsString = "★".repeat(Math.floor(rc.stars)) + (rc.stars % 1 >= 0.4 ? "½" : "") + "☆".repeat(Math.max(0, 5 - Math.ceil(rc.stars)));
+  
+  if (starsEl) starsEl.textContent = starsString;
+  if (scoreEl) scoreEl.textContent = `${rc.score}% Confidence`;
+  if (reasonEl) reasonEl.textContent = rc.reason;
+}
+
+// ---- v3: Match Breakdown ----
+function renderMatchBreakdown(mb) {
+  const section = document.getElementById("match-breakdown-section");
+  const container = document.getElementById("match-breakdown-list");
+  if (!mb || !container) {
+    section?.classList.add("hidden");
+    return;
+  }
+  section?.classList.remove("hidden");
+  container.innerHTML = "";
+
+  const items = [
+    { label: "Overall Fit", score: mb.overall },
+    { label: "Technical Skills", score: mb.skills },
+    { label: "Experience", score: mb.experience },
+    { label: "Projects Scale", score: mb.projects },
+    { label: "Academic Profile", score: mb.education },
+    { label: "Domain Expertise", score: mb.domain },
+    { label: "Leadership", score: mb.leadership },
+    { label: "Communication", score: mb.communication },
+  ];
+
+  for (const item of items) {
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex; flex-direction:column; gap:2px; font-size:11px; margin-bottom:4px;";
+    const color = item.score >= 70 ? "#16a34a" : item.score >= 40 ? "#f59e0b" : "#dc2626";
+    row.innerHTML = `
+      <div style="display:flex; justify-content:space-between; font-weight:600;">
+        <span style="color:var(--text-muted)">${item.label}</span>
+        <span style="color:${color}">${item.score}%</span>
+      </div>
+      <div style="height:4px; width:100%; background:var(--border); border-radius:2px; overflow:hidden;">
+        <div style="height:100%; width:${item.score}%; background:${color}; border-radius:2px;"></div>
+      </div>
+    `;
+    container.appendChild(row);
+  }
+}
+
+// ---- v3: Missing Optional Skills ----
+function renderOptionalMissing(keywords) {
+  const section = document.getElementById("optional-missing-section");
+  const container = document.getElementById("optional-missing-list");
+  if (!keywords || keywords.length === 0) {
+    section?.classList.add("hidden");
+    return;
+  }
+  section?.classList.remove("hidden");
+  container.innerHTML = "";
+  for (const kw of keywords.slice(0, 10)) {
+    const tag = document.createElement("span");
+    tag.className = "missing-tag";
+    tag.style.cssText = "background:var(--bg-secondary); color:var(--text-muted); border-color:var(--border);";
+    tag.textContent = kw;
+    container.appendChild(tag);
+  }
+}
+
 
 function renderHighlights(job) {
   const container = document.getElementById("highlights-list");
@@ -1126,6 +1248,50 @@ async function fetchCompanyReviews(companyName) {
       </div>
     </div>`;
 
+    // ── 1b. Should You Apply? Verdict Card (v3 only) ─────────
+    if (res.shouldApply || res.summary) {
+      const applyColor = res.shouldApply === "Yes" ? "#16a34a" : res.shouldApply === "No" ? "#dc2626" : "#f59e0b";
+      const confColor = res.confidence === "High" ? "#16a34a" : res.confidence === "Low" ? "#dc2626" : "#2563eb";
+      
+      html += `<div class="cr-card" style="border-left: 4px solid ${applyColor}">
+        <div class="cr-card-title" style="display:flex; justify-content:space-between; align-items:center;">
+          <span>Should You Apply?</span>
+          <span style="color:${applyColor}; font-weight:800; font-size:12px;">${res.shouldApply || "Consider"}</span>
+        </div>
+        <p style="font-size:12px; margin-bottom:8px; line-height:1.4; color:var(--text); font-weight:500;">
+          ${res.summary || ""}
+        </p>
+        <div style="display:flex; justify-content:space-between; align-items:center; font-size:10px; color:var(--text-muted); border-top:1px solid var(--border); padding-top:6px;">
+          <span>Data Confidence: <strong style="color:${confColor}">${res.confidence || "Medium"}</strong></span>
+          <span>Verified Sources</span>
+        </div>
+      </div>`;
+    }
+
+    // ── 1c. Engineering Culture (v3 only) ────────────────────
+    if (res.engineeringCulture) {
+      html += `<div class="cr-card">
+        <div class="cr-card-title">💻 Engineering Culture</div>
+        <p style="font-size:11px; line-height:1.45; color:var(--text-muted);">${res.engineeringCulture}</p>
+      </div>`;
+    }
+
+    // ── 1d. Career Growth (v3 only) ─────────────────────────
+    if (res.careerGrowthInfo) {
+      html += `<div class="cr-card">
+        <div class="cr-card-title">🚀 Career Growth</div>
+        <p style="font-size:11px; line-height:1.45; color:var(--text-muted);">${res.careerGrowthInfo}</p>
+      </div>`;
+    }
+
+    // ── 1e. Risk Analysis (v3 only) ─────────────────────────
+    if (res.riskAnalysis) {
+      html += `<div class="cr-card" style="border-left: 3px solid #dc2626; background: rgba(220, 38, 38, 0.03);">
+        <div class="cr-card-title" style="color:#dc2626;">⚠️ Risk Analysis</div>
+        <p style="font-size:11px; line-height:1.45; color:var(--text-muted);">${res.riskAnalysis}</p>
+      </div>`;
+    }
+
     // ── 2. Sub-ratings ─────────────────────────────────────
     const sub = res.subRatings;
     if (sub) {
@@ -1164,6 +1330,20 @@ async function fetchCompanyReviews(companyName) {
         <div class="cr-interview-row">
           ${res.interviewDifficulty ? `<div class="cr-interview-chip" style="background:${diffColor}22;color:${diffColor};border:1px solid ${diffColor}55">${res.interviewDifficulty}</div>` : ""}
           ${res.offerRate != null ? `<div class="cr-interview-stat"><span>${res.offerRate}%</span><span class="cr-stat-label">Offer Rate</span></div>` : ""}
+        </div>
+      </div>`;
+    }
+
+    // ── 4b. Quick Links Card (v3 only) ─────────────────────
+    if (res.links) {
+      html += `<div class="cr-card">
+        <div class="cr-card-title">🔗 Quick Company Links</div>
+        <div class="cr-links-grid" style="display:flex; flex-wrap:wrap; gap:6px; margin-top:4px;">
+          ${res.links.website ? `<a href="${res.links.website}" target="_blank" class="cr-link-btn" style="font-size:11px; padding:4px 8px; border:1px solid var(--border); border-radius:4px; text-decoration:none; color:var(--primary); font-weight:600; background:var(--bg-card);">Website</a>` : ""}
+          ${res.links.careers ? `<a href="${res.links.careers}" target="_blank" class="cr-link-btn" style="font-size:11px; padding:4px 8px; border:1px solid var(--border); border-radius:4px; text-decoration:none; color:var(--primary); font-weight:600; background:var(--bg-card);">Careers</a>` : ""}
+          ${res.links.glassdoor ? `<a href="${res.links.glassdoor}" target="_blank" class="cr-link-btn" style="font-size:11px; padding:4px 8px; border:1px solid var(--border); border-radius:4px; text-decoration:none; color:var(--primary); font-weight:600; background:var(--bg-card);">Glassdoor</a>` : ""}
+          ${res.links.ambitionbox ? `<a href="${res.links.ambitionbox}" target="_blank" class="cr-link-btn" style="font-size:11px; padding:4px 8px; border:1px solid var(--border); border-radius:4px; text-decoration:none; color:var(--primary); font-weight:600; background:var(--bg-card);">AmbitionBox</a>` : ""}
+          ${res.links.linkedin ? `<a href="${res.links.linkedin}" target="_blank" class="cr-link-btn" style="font-size:11px; padding:4px 8px; border:1px solid var(--border); border-radius:4px; text-decoration:none; color:var(--primary); font-weight:600; background:var(--bg-card);">LinkedIn</a>` : ""}
         </div>
       </div>`;
     }

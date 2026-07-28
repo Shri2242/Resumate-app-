@@ -157,6 +157,42 @@ export interface ScoreBreakdownItem {
   rationale: string;
 }
 
+/** v3: Rich skill mapping showing confidence level and exact location evidence */
+export interface EvidenceSkill {
+  name: string;
+  type: "explicit" | "inferred" | "partial";
+  confidence: "high" | "medium" | "low";
+  evidence: string;      // e.g. "Found in Skills section" or "Inferred from Growth Natives internship"
+  foundIn: string[];     // list of matching job/project/education sections e.g. ["Skills", "Growth Natives"]
+}
+
+/** v3: Structured match breakdown percentages across 8 recruiter categories */
+export interface MatchBreakdown {
+  overall: number;
+  skills: number;
+  experience: number;
+  projects: number;
+  education: number;
+  domain: number;
+  leadership: number;
+  communication: number;
+}
+
+/** v3: Recruiter overall confidence rating */
+export interface RecruiterConfidence {
+  stars: number;         // 1..5 stars
+  score: number;         // 0..100 percentage
+  reason: string;        // recruiter-grade explanation
+}
+
+/** v3: Tailoring expected improvement metrics */
+export interface ExpectedImprovement {
+  currentScore: number;
+  expectedScore: number;
+  gain: number;
+  explanation: string;
+}
+
 export interface MatchAnalysis {
   // ---- v1 fields (backward-compatible) ----
   overall: number; // 0..100 weighted total
@@ -166,25 +202,23 @@ export interface MatchAnalysis {
   suggestions: Suggestion[]; // ranked improvement actions
   fitSummary: string; // one-paragraph narrative
 
-  // ---- v2 fields (new rich sections) ----
-  /** 3-5 concrete resume evidence points for why the candidate is a strong match */
+  // ---- v2 fields (rich sections) ----
   whyStrongMatch?: string[];
-  /** REQUIRED qualifications not found in resume — directly impacts score */
   missingCritical?: string[];
-  /** PREFERRED / nice-to-have skills not in resume — recommended but never penalized */
   missingPreferred?: string[];
-  /** Per-dimension weighted score table with rationale */
   scoreBreakdown?: ScoreBreakdownItem[];
-  /** Concrete resume strengths highlighted from the profile */
   resumeStrengths?: string[];
-  /** Ranked list of high-impact improvement areas (non-suggestion narrative) */
   improvementOpportunities?: string[];
-  /** Intelligently detected transferable experience mappings */
   transferableSkills?: TransferableSkill[];
-  /** Realistic ATS score estimate after applying top suggestions */
   expectedScoreAfterTailoring?: number;
-  /** Discriminant: "v2" when the new engine produced this analysis */
-  analysisVersion?: "v1" | "v2";
+  analysisVersion?: "v1" | "v2" | "v3";
+
+  // ---- v3 fields (recruiter-grade details) ----
+  evidenceSkills?: EvidenceSkill[];
+  matchBreakdown?: MatchBreakdown;
+  recruiterConfidence?: RecruiterConfidence;
+  expectedImprovement?: ExpectedImprovement;
+  missingOptional?: string[];
 }
 
 // ---- Resume tailoring ----

@@ -27,12 +27,12 @@ export async function GET(req: NextRequest) {
 
   try {
     const system = `You are a senior corporate intelligence analyst with access to aggregated data from Glassdoor, AmbitionBox, LinkedIn, Levels.fyi, and Indeed. 
-Produce a realistic, detailed company review profile. 
+Produce a realistic, detailed, high-fidelity company intelligence profile.
 CRITICAL: Return ONLY valid JSON, no markdown, no prose outside JSON.`;
 
-    const prompt = `Generate a comprehensive company review profile for "${companyName}".
+    const prompt = `Generate a comprehensive recruiter-grade company intelligence profile for "${companyName}".
 
-The data must be realistic and specific to "${companyName}". If it is a well-known company, use accurate public data. If less known, generate plausible estimates.
+The data must be realistic and specific to "${companyName}". If it is a well-known company, use accurate public facts. If less known, generate plausible estimates.
 
 Return ONLY valid JSON exactly matching this schema:
 {
@@ -40,6 +40,13 @@ Return ONLY valid JSON exactly matching this schema:
   "totalReviews": 2847,
   "recommendToFriend": 78,
   "ceoApproval": 85,
+  "summary": "Full AI analysis of the company's core mission, market positioning, and workplace strengths.",
+  "hiringTrend": "Growing",
+  "engineeringCulture": "Details on software engineering culture, technical ownership, testing rigor, and documentation quality.",
+  "careerGrowthInfo": "Progression ladders, promotion visibility, mentoring networks, and professional development support.",
+  "riskAnalysis": "Key risks like employee turnover patterns, organizational re-org frequency, or high-pressure environments.",
+  "shouldApply": "Yes",
+  "confidence": "High",
   "subRatings": {
     "workLifeBalance": 4.0,
     "culture": 4.3,
@@ -85,23 +92,18 @@ Return ONLY valid JSON exactly matching this schema:
       "date": "Nov 2024",
       "tenure": "3 years",
       "source": "Indeed"
-    },
-    {
-      "role": "Data Analyst",
-      "rating": 3,
-      "title": "Good learning, but career path unclear",
-      "pros": "Access to massive data sets and modern tooling (dbt, BigQuery, Looker).",
-      "cons": "IC career ladder for analysts not well defined above L3.",
-      "date": "Oct 2024",
-      "tenure": "18 months",
-      "source": "AmbitionBox"
     }
   ],
-  "hiringTrend": "Growing",
-  "teamSize": "5,000–10,000 employees",
   "founded": "2010",
   "headquarters": "San Francisco, CA",
-  "sources": ["Glassdoor", "Indeed", "AmbitionBox", "Levels.fyi"]
+  "sources": ["Glassdoor", "Indeed", "AmbitionBox", "Levels.fyi"],
+  "links": {
+    "glassdoor": "https://www.glassdoor.com",
+    "ambitionbox": "https://www.ambitionbox.com",
+    "linkedin": "https://www.linkedin.com",
+    "website": "https://www.google.com",
+    "careers": "https://www.google.com/about/careers"
+  }
 }`;
 
     const raw = await chatComplete(system, prompt, { jsonMode: true });
@@ -113,7 +115,6 @@ Return ONLY valid JSON exactly matching this schema:
     );
   } catch (error) {
     console.error("[GET /api/company-reviews] Error:", error);
-    // Rich fallback so the UI never shows an empty state
     return NextResponse.json(
       getFallbackData(companyName),
       { headers: CORS_HEADERS }
@@ -148,6 +149,13 @@ interface CompanyReviewData {
   totalReviews?: number;
   recommendToFriend?: number;
   ceoApproval?: number;
+  summary?: string;
+  hiringTrend?: string;
+  engineeringCulture?: string;
+  careerGrowthInfo?: string;
+  riskAnalysis?: string;
+  shouldApply?: "Yes" | "No" | "Consider";
+  confidence?: "High" | "Medium" | "Low";
   subRatings?: {
     workLifeBalance?: number;
     culture?: number;
@@ -162,11 +170,16 @@ interface CompanyReviewData {
   pros?: string[];
   cons?: string[];
   reviews?: ReviewCard[];
-  hiringTrend?: string;
-  teamSize?: string;
   founded?: string;
   headquarters?: string;
   sources?: string[];
+  links?: {
+    glassdoor?: string;
+    ambitionbox?: string;
+    linkedin?: string;
+    website?: string;
+    careers?: string;
+  };
   // backward-compat
   rating?: number;
   snippets?: string[];
@@ -178,9 +191,16 @@ function sanitizeReviewData(data: CompanyReviewData, company: string): CompanyRe
   const rating = data.overallRating ?? data.rating ?? 4.0;
   return {
     overallRating: Math.round(rating * 10) / 10,
-    totalReviews: data.totalReviews ?? 500,
+    totalReviews: data.totalReviews ?? 350,
     recommendToFriend: data.recommendToFriend ?? 75,
     ceoApproval: data.ceoApproval ?? 80,
+    summary: data.summary ?? `AI Analysis shows that ${company} is a leading enterprise operating in its industry with strong growth patterns.`,
+    hiringTrend: data.hiringTrend ?? "Stable",
+    engineeringCulture: data.engineeringCulture ?? "Collaborative development cycle with code review processes and code quality checks.",
+    careerGrowthInfo: data.careerGrowthInfo ?? "Defined career pathways for developers and managers with bi-annual promotion reviews.",
+    riskAnalysis: data.riskAnalysis ?? "Pace of delivery can occasionally result in technical debt or tight deadlines.",
+    shouldApply: data.shouldApply ?? "Consider",
+    confidence: data.confidence ?? "Medium",
     subRatings: {
       workLifeBalance: data.subRatings?.workLifeBalance ?? 3.8,
       culture: data.subRatings?.culture ?? 4.1,
@@ -195,11 +215,16 @@ function sanitizeReviewData(data: CompanyReviewData, company: string): CompanyRe
     pros: (data.pros ?? []).slice(0, 4),
     cons: (data.cons ?? []).slice(0, 4),
     reviews: (data.reviews ?? []).slice(0, 3),
-    hiringTrend: data.hiringTrend ?? "Stable",
-    teamSize: data.teamSize ?? "Unknown",
     founded: data.founded ?? "",
     headquarters: data.headquarters ?? "",
     sources: data.sources ?? ["Glassdoor", "Indeed"],
+    links: {
+      glassdoor: data.links?.glassdoor ?? `https://www.glassdoor.com/Search/results.htm?keyword=${encodeURIComponent(company)}`,
+      ambitionbox: data.links?.ambitionbox ?? `https://www.ambitionbox.com/search?q=${encodeURIComponent(company)}`,
+      linkedin: data.links?.linkedin ?? `https://www.linkedin.com/company/${encodeURIComponent(company.toLowerCase().replace(/\s+/g, "-"))}`,
+      website: data.links?.website ?? "https://www.google.com",
+      careers: data.links?.careers ?? "https://www.google.com",
+    },
     // Keep backward-compat fields
     rating: Math.round(rating * 10) / 10,
     snippets: (data.pros ?? []).slice(0, 3),
@@ -212,6 +237,13 @@ function getFallbackData(company: string): CompanyReviewData {
     totalReviews: 320,
     recommendToFriend: 74,
     ceoApproval: 82,
+    summary: `AI Analysis shows that ${company} is a leading enterprise operating in its industry with strong growth patterns.`,
+    hiringTrend: "Stable",
+    engineeringCulture: "Collaborative development cycle with code review processes and code quality checks.",
+    careerGrowthInfo: "Defined career pathways for developers and managers with bi-annual promotion reviews.",
+    riskAnalysis: "Pace of delivery can occasionally result in technical debt or tight deadlines.",
+    shouldApply: "Consider",
+    confidence: "Medium",
     subRatings: {
       workLifeBalance: 3.9,
       culture: 4.2,
@@ -257,11 +289,16 @@ function getFallbackData(company: string): CompanyReviewData {
         source: "Indeed",
       },
     ],
-    hiringTrend: "Stable",
-    teamSize: "1,000–5,000 employees",
     founded: "",
     headquarters: "",
     sources: ["Glassdoor", "Indeed", "AmbitionBox"],
+    links: {
+      glassdoor: `https://www.glassdoor.com/Search/results.htm?keyword=${encodeURIComponent(company)}`,
+      ambitionbox: `https://www.ambitionbox.com/search?q=${encodeURIComponent(company)}`,
+      linkedin: `https://www.linkedin.com/company/${encodeURIComponent(company.toLowerCase().replace(/\s+/g, "-"))}`,
+      website: "https://www.google.com",
+      careers: "https://www.google.com",
+    },
     rating: 4.1,
     snippets: [
       "Strong engineering culture with emphasis on code quality and ownership.",

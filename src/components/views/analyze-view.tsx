@@ -69,6 +69,10 @@ import type {
   SuggestionEffort,
   TransferableSkill,
   ScoreBreakdownItem,
+  RecruiterConfidence,
+  ExpectedImprovement,
+  MatchBreakdown,
+  EvidenceSkill,
 } from "@/types";
 
 /* ------------------------------------------------------------------ */
@@ -546,7 +550,8 @@ function ResultsView({
 }) {
   const { job, analysis, matchScore } = result;
   const color = scoreColor(matchScore);
-  const isV2 = analysis.analysisVersion === "v2";
+  const isV2 = analysis.analysisVersion === "v2" || analysis.analysisVersion === "v3";
+  const isV3 = analysis.analysisVersion === "v3";
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-8 md:px-6">
@@ -583,17 +588,40 @@ function ResultsView({
             fitSummary={analysis.fitSummary}
           />
 
-          {/* 2. Why You're a Strong Match (v2 only) */}
+          {/* 1b. Recruiter Confidence (v3 only) */}
+          {isV3 && analysis.recruiterConfidence && (
+            <RecruiterConfidenceCard confidence={analysis.recruiterConfidence} />
+          )}
+
+          {/* 2. Why You're a Strong Match (v2/v3 only) */}
           {isV2 && analysis.whyStrongMatch && analysis.whyStrongMatch.length > 0 && (
             <WhyStrongMatchCard bullets={analysis.whyStrongMatch} />
           )}
 
-          {/* 3. ATS Score Breakdown (v2 only) */}
+          {/* 2b. Expected Improvement (v3 only) */}
+          {isV3 && analysis.expectedImprovement && (
+            <ExpectedImprovementCard
+              improvement={analysis.expectedImprovement}
+              onTailor={onTailor}
+            />
+          )}
+
+          {/* 2c. Detailed Match Breakdown Grid (v3 only) */}
+          {isV3 && analysis.matchBreakdown && (
+            <MatchBreakdownCard breakdown={analysis.matchBreakdown} />
+          )}
+
+          {/* 2d. Explicit vs Inferred Skills Table (v3 only) */}
+          {isV3 && analysis.evidenceSkills && analysis.evidenceSkills.length > 0 && (
+            <EvidenceSkillsCard evidence={analysis.evidenceSkills} />
+          )}
+
+          {/* 3. ATS Score Breakdown (v2/v3 only) */}
           {isV2 && analysis.scoreBreakdown && analysis.scoreBreakdown.length > 0 && (
             <ScoreBreakdownCard breakdown={analysis.scoreBreakdown} />
           )}
 
-          {/* 4 + 5. Missing Critical vs Preferred (v2) — fallback to old KeywordsCard */}
+          {/* 4 + 5. Missing Critical vs Preferred (v2/v3) — fallback to old KeywordsCard */}
           {isV2 ? (
             <>
               <CriticalMissingCard
@@ -603,6 +631,9 @@ function ResultsView({
               {(analysis.missingPreferred ?? []).length > 0 && (
                 <PreferredMissingCard preferred={analysis.missingPreferred!} />
               )}
+              {isV3 && (analysis.missingOptional ?? []).length > 0 && (
+                <OptionalMissingCard optional={analysis.missingOptional!} />
+              )}
             </>
           ) : (
             <KeywordsCard
@@ -611,12 +642,12 @@ function ResultsView({
             />
           )}
 
-          {/* 6. Transferable Skills (v2 only) */}
+          {/* 6. Transferable Skills (v2/v3 only) */}
           {isV2 && analysis.transferableSkills && analysis.transferableSkills.length > 0 && (
             <TransferableSkillsCard skills={analysis.transferableSkills} />
           )}
 
-          {/* 7. Resume Strengths (v2 only) */}
+          {/* 7. Resume Strengths (v2/v3 only) */}
           {isV2 && analysis.resumeStrengths && analysis.resumeStrengths.length > 0 && (
             <ResumeStrengthsCard strengths={analysis.resumeStrengths} />
           )}
@@ -632,8 +663,8 @@ function ResultsView({
             <SuggestionsCard suggestions={analysis.suggestions} />
           )}
 
-          {/* 10. Expected Score After Tailoring (v2 only) */}
-          {isV2 && analysis.expectedScoreAfterTailoring != null && (
+          {/* 10. Expected Score After Tailoring (v2 only, fallback if expectedImprovement not present) */}
+          {!isV3 && isV2 && analysis.expectedScoreAfterTailoring != null && (
             <ExpectedScoreCard
               current={matchScore}
               expected={analysis.expectedScoreAfterTailoring}
@@ -1427,3 +1458,259 @@ function SuggestionsCard({ suggestions }: { suggestions: Suggestion[] }) {
     </Card>
   );
 }
+
+/* ------------------------------------------------------------------ */
+/* v3: Recruiter Confidence Card                                       */
+/* ------------------------------------------------------------------ */
+
+function RecruiterConfidenceCard({
+  confidence,
+}: {
+  confidence: RecruiterConfidence;
+}) {
+  const starsString = "★".repeat(Math.floor(confidence.stars)) + (confidence.stars % 1 >= 0.4 ? "½" : "") + "☆".repeat(Math.max(0, 5 - Math.ceil(confidence.stars)));
+  
+  return (
+    <Card className="border-primary/20 bg-primary/5">
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-base text-primary">
+          <Star className="size-4 fill-primary" />
+          Recruiter Confidence
+        </CardTitle>
+        <CardDescription>
+          Evaluation from senior corporate hiring managers.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+          <div className="flex items-center gap-3">
+            <span className="text-3xl font-extrabold text-primary">{confidence.score}%</span>
+            <div className="flex flex-col">
+              <span className="text-amber-500 font-bold text-lg leading-tight tracking-wider">{starsString}</span>
+              <span className="text-xs text-muted-foreground">Verdict Rating</span>
+            </div>
+          </div>
+          <div className="flex-1 text-sm text-muted-foreground border-t sm:border-t-0 sm:border-l pt-3 sm:pt-0 sm:pl-4">
+            {confidence.reason}
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* v3: Expected Improvement Card                                       */
+/* ------------------------------------------------------------------ */
+
+function ExpectedImprovementCard({
+  improvement,
+  onTailor,
+}: {
+  improvement: ExpectedImprovement;
+  onTailor: () => void;
+}) {
+  const currentVal = Math.round(improvement.currentScore);
+  const expectedVal = Math.round(improvement.expectedScore);
+  const gainVal = Math.round(improvement.gain);
+  const currentColor = scoreColor(currentVal);
+  const expectedColor = scoreColor(expectedVal);
+
+  return (
+    <Card className="border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/20 dark:bg-emerald-500/5">
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-base text-emerald-800 dark:text-emerald-400">
+          <TrendingUp className="size-4" />
+          Expected Resume Improvement
+        </CardTitle>
+        <CardDescription>
+          Aligning existing details and domain phrasing can yield high ATS returns.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="flex items-center gap-4 mb-3">
+          <div>
+            <div className="text-xl font-bold tabular-nums" style={{ color: currentColor }}>{currentVal}%</div>
+            <div className="text-[10px] text-muted-foreground uppercase font-semibold">Current</div>
+          </div>
+          <div className="flex-1 relative h-2 rounded-full bg-muted overflow-hidden">
+            <div
+              className="h-full rounded-full transition-all"
+              style={{ width: `${currentVal}%`, backgroundColor: currentColor }}
+            />
+            <div
+              className="absolute top-0 h-full opacity-35"
+              style={{ left: `${currentVal}%`, width: `${gainVal}%`, backgroundColor: expectedColor }}
+            />
+          </div>
+          <div>
+            <div className="text-xl font-bold tabular-nums" style={{ color: expectedColor }}>{expectedVal}%</div>
+            <div className="text-[10px] text-muted-foreground uppercase font-semibold">Expected</div>
+          </div>
+        </div>
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-1">
+          <p className="text-xs text-muted-foreground leading-relaxed sm:max-w-[70%]">
+            <strong className="text-emerald-700 dark:text-emerald-400">+{gainVal}% potential improvement</strong>: {improvement.explanation}
+          </p>
+          <Button size="sm" onClick={onTailor} className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white shrink-0">
+            <Wand2 className="size-3.5 mr-1" />
+            Optimize Now
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* v3: Detailed Match Breakdown Card                                   */
+/* ------------------------------------------------------------------ */
+
+function MatchBreakdownCard({ breakdown }: { breakdown: MatchBreakdown }) {
+  const items = [
+    { label: "Overall Fit", score: breakdown.overall },
+    { label: "Technical Skills", score: breakdown.skills },
+    { label: "Experience Alignment", score: breakdown.experience },
+    { label: "Projects Scale", score: breakdown.projects },
+    { label: "Academic Profile", score: breakdown.education },
+    { label: "Domain Expertise", score: breakdown.domain },
+    { label: "Ownership & Leadership", score: breakdown.leadership },
+    { label: "Stakeholder Communication", score: breakdown.communication },
+  ];
+
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Target className="size-4 text-muted-foreground" />
+          Detailed Match Breakdown
+        </CardTitle>
+        <CardDescription>
+          Granular scoring analysis across 8 core recruitment dimensions.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="grid gap-3.5 sm:grid-cols-2">
+          {items.map((item, idx) => {
+            const color = scoreColor(item.score);
+            return (
+              <div key={idx} className="space-y-1">
+                <div className="flex justify-between text-xs font-medium">
+                  <span className="text-muted-foreground">{item.label}</span>
+                  <span style={{ color }} className="font-bold">{item.score}%</span>
+                </div>
+                <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all"
+                    style={{ width: `${item.score}%`, backgroundColor: color }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* v3: Explicit vs Inferred Skills Evidence                           */
+/* ------------------------------------------------------------------ */
+
+function EvidenceSkillsCard({ evidence }: { evidence: EvidenceSkill[] }) {
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Award className="size-4 text-primary" />
+          Recruiter Skills Verification
+        </CardTitle>
+        <CardDescription>
+          Detailed match confidence levels and resume evidence tracing.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="p-0">
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs text-left border-collapse">
+            <thead>
+              <tr className="border-b bg-muted/30 text-muted-foreground">
+                <th className="p-3 font-semibold">Skill / Competency</th>
+                <th className="p-3 font-semibold w-24">Verification</th>
+                <th className="p-3 font-semibold">Evidence Details & Locations</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {evidence.map((item, idx) => {
+                const badgeClass =
+                  item.type === "explicit"
+                    ? "border-emerald-300 bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-400"
+                    : item.type === "inferred"
+                    ? "border-blue-300 bg-blue-50 text-blue-800 dark:bg-blue-500/10 dark:text-blue-400"
+                    : "border-amber-300 bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-400";
+                
+                return (
+                  <tr key={idx} className="hover:bg-muted/10">
+                    <td className="p-3 font-semibold text-foreground text-sm">{item.name}</td>
+                    <td className="p-3">
+                      <Badge variant="outline" className={`font-semibold capitalize text-[10px] ${badgeClass}`}>
+                        {item.type}
+                      </Badge>
+                    </td>
+                    <td className="p-3 space-y-1">
+                      <div className="text-muted-foreground leading-relaxed font-medium">{item.evidence}</div>
+                      {item.foundIn && item.foundIn.length > 0 && (
+                        <div className="flex flex-wrap gap-1 items-center">
+                          <span className="text-[9px] text-muted-foreground/80 uppercase tracking-wider font-semibold mr-1">Trace:</span>
+                          {item.foundIn.map((loc, lidx) => (
+                            <Badge key={lidx} variant="secondary" className="text-[9px] font-normal py-0 px-1.5 bg-muted">
+                              {loc}
+                            </Badge>
+                          ))}
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* v3: Missing Optional Skills Card (no penalty)                      */
+/* ------------------------------------------------------------------ */
+
+function OptionalMissingCard({ optional }: { optional: string[] }) {
+  return (
+    <Card className="border-slate-200 dark:border-slate-700 bg-slate-50/30 dark:bg-slate-800/10">
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-base text-slate-700 dark:text-slate-300">
+          <Star className="size-4" />
+          Nice-to-Have Skills
+        </CardTitle>
+        <CardDescription>
+          Supplementary optional credentials. Missing them has <strong>no score penalty</strong>.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="flex flex-wrap gap-1.5">
+          {optional.map((k, i) => (
+            <Badge
+              key={i}
+              variant="outline"
+              className="border-slate-300 bg-slate-50 text-slate-700 dark:bg-slate-700/30 dark:text-slate-300 font-normal"
+            >
+              {k}
+            </Badge>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
