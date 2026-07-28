@@ -483,7 +483,7 @@ function buildSidebarPdf(t: TailoredContent, PW: number, PH: number): Uint8Array
     for (const l of lines) {
       if (sby < 35) break;
       ops.push({ type: "text", x: 15, y: sby, text: esc(l), font: "F1", size: 8, color: "0.1 0.15 0.25" });
-      sby -= 105;
+      sby -= 10;
     }
   };
   const sbSectionHeader = (title: string) => {
