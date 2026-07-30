@@ -44,7 +44,7 @@ function showSection(id) {
 
 async function checkCurrentTab() {
   try {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
     if (!tab || !tab.url) {
       updateStatus("inactive", "No active page");
       showSection("no-job");
@@ -682,7 +682,7 @@ async function exportDocx() {
 async function handleReload() {
   showLoading("Reloading page details…");
   try {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
     if (!tab?.url) {
       hideLoading();
       alert("No active tab found.");
@@ -729,7 +729,7 @@ async function handleReload() {
 async function handleManualExtract() {
   showLoading("Extracting page content…");
   try {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
     if (!tab) {
       hideLoading();
       openManualDialog();

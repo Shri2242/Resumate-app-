@@ -91,14 +91,15 @@ export async function getSession(): Promise<SessionUser | null> {
   }
 
   // 2. Try Bearer token auth (Chrome Extension / API clients)
-  // The Authorization header can carry the same session token.
-  // We need to read it from the request headers.
+  // The Authorization header can carry the same session token or a Firebase ID token.
   try {
     const { headers } = await import("next/headers");
     const headerStore = await headers();
     const authHeader = headerStore.get("authorization") || "";
     if (authHeader.startsWith("Bearer ")) {
       const bearerToken = authHeader.slice(7);
+      
+      // (a) Backward compatibility: Verify if it's the old HMAC token
       const payload = verifySessionToken(bearerToken);
       if (payload) {
         const user = await db.user.findUnique({
@@ -112,6 +113,44 @@ export async function getSession(): Promise<SessionUser | null> {
           },
         });
         if (user) return user;
+      }
+
+      // (b) Try verifying as a Firebase ID token using Admin SDK
+      try {
+        const { adminAuth } = await import("@/lib/firebase-admin");
+        if (adminAuth) {
+          const decoded = await adminAuth.verifyIdToken(bearerToken);
+          if (decoded && decoded.email) {
+            const user = await db.user.findFirst({
+              where: {
+                OR: [
+                  { firebaseUid: decoded.uid },
+                  { email: decoded.email }
+                ]
+              },
+              select: {
+                id: true,
+                email: true,
+                name: true,
+                onboardingComplete: true,
+                onboardingStep: true,
+              },
+            });
+            if (user) {
+              // Link firebaseUid if missing
+              const fullUser = await db.user.findUnique({ where: { id: user.id } });
+              if (fullUser && !fullUser.firebaseUid) {
+                await db.user.update({
+                  where: { id: user.id },
+                  data: { firebaseUid: decoded.uid },
+                });
+              }
+              return user;
+            }
+          }
+        }
+      } catch (fbErr) {
+        // Token was not a valid Firebase ID token, or verification failed
       }
     }
   } catch {

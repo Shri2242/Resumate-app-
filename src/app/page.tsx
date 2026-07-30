@@ -126,10 +126,16 @@ export default function Home() {
   // Listen for 401 Unauthorized events from the API client
   // (session expired) and redirect to login.
   useEffect(() => {
-    const handleUnauthorized = () => {
+    const handleUnauthorized = async () => {
       setUser(null);
       setAuthed(false);
       setView("auth");
+      try {
+        const { signOutFirebase } = await import("@/lib/firebase-client");
+        await signOutFirebase();
+      } catch (err) {
+        console.error("Firebase signout error on unauthorized:", err);
+      }
       // Show a toast (lazy import to avoid circular deps)
       import("sonner").then(({ toast }) => {
         toast.error("Your session has expired. Please sign in again.");
@@ -173,7 +179,13 @@ export default function Home() {
             setView={setView}
             user={user}
             onLogout={async () => {
-              await api("/api/auth/logout", { method: "POST" });
+              try {
+                await api("/api/auth/logout", { method: "POST" });
+                const { signOutFirebase } = await import("@/lib/firebase-client");
+                await signOutFirebase();
+              } catch (err) {
+                console.error("Logout error:", err);
+              }
               setUser(null);
               setAuthed(false);
               setView("auth");
@@ -195,7 +207,13 @@ export default function Home() {
               }}
               user={user}
               onLogout={async () => {
-                await api("/api/auth/logout", { method: "POST" });
+                try {
+                  await api("/api/auth/logout", { method: "POST" });
+                  const { signOutFirebase } = await import("@/lib/firebase-client");
+                  await signOutFirebase();
+                } catch (err) {
+                  console.error("Logout error:", err);
+                }
                 setUser(null);
                 setAuthed(false);
                 setView("auth");

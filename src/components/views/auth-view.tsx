@@ -15,6 +15,7 @@ import {
   Loader2,
   CheckCircle2,
   ShieldCheck,
+  Github,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -166,7 +167,13 @@ function BrandPanel() {
 }
 
 /* ---------- Sign In form ---------- */
-function SignInForm({ onSwitch }: { onSwitch: () => void }) {
+function SignInForm({
+  onSwitch,
+  isFirebaseEnabled,
+}: {
+  onSwitch: () => void;
+  isFirebaseEnabled: boolean;
+}) {
   const { setAuthed, setView } = useApp();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -175,6 +182,7 @@ function SignInForm({ onSwitch }: { onSwitch: () => void }) {
     {}
   );
   const [loading, setLoading] = useState(false);
+  const [sendLinkLoading, setSendLinkLoading] = useState(false);
 
   function validate() {
     const e: { email?: string; password?: string } = {};
@@ -190,27 +198,78 @@ function SignInForm({ onSwitch }: { onSwitch: () => void }) {
     if (!validate()) return;
     setLoading(true);
     try {
-      const res = await api<{
-        id: string;
-        email: string;
-        name: string | null;
-        onboardingComplete: boolean;
-        onboardingStep: number;
-      }>("/api/auth/login", {
-        method: "POST",
-        body: JSON.stringify({ email, password }),
-      });
-      setAuthed(true);
-      toast.success(`Welcome back${res.name ? `, ${res.name}` : ""}!`);
-      setView(res.onboardingComplete ? "overview" : "onboarding");
+      if (isFirebaseEnabled) {
+        const { auth } = await import("@/lib/firebase-client");
+        if (!auth) throw new Error("Firebase Auth is not initialized");
+        const { signInWithEmailAndPassword } = await import("firebase/auth");
+        const userCredential = await signInWithEmailAndPassword(auth, email, password);
+        const idToken = await userCredential.user.getIdToken();
+
+        const res = await api<{
+          id: string;
+          email: string;
+          name: string | null;
+          onboardingComplete: boolean;
+          onboardingStep: number;
+        }>("/api/auth/firebase", {
+          method: "POST",
+          body: JSON.stringify({ idToken }),
+        });
+        setAuthed(true);
+        toast.success(`Welcome back${res.name ? `, ${res.name}` : ""}!`);
+        setView(res.onboardingComplete ? "overview" : "onboarding");
+      } else {
+        const res = await api<{
+          id: string;
+          email: string;
+          name: string | null;
+          onboardingComplete: boolean;
+          onboardingStep: number;
+        }>("/api/auth/login", {
+          method: "POST",
+          body: JSON.stringify({ email, password }),
+        });
+        setAuthed(true);
+        toast.success(`Welcome back${res.name ? `, ${res.name}` : ""}!`);
+        setView(res.onboardingComplete ? "overview" : "onboarding");
+      }
     } catch (err) {
       const msg =
         err instanceof ApiError
+          ? err.message
+          : err instanceof Error
           ? err.message
           : "Unable to sign in. Please try again.";
       toast.error(msg);
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleSendEmailLink(ev: React.MouseEvent) {
+    ev.preventDefault();
+    if (!EMAIL_RE.test(email)) {
+      toast.error("Please enter a valid email address first.");
+      return;
+    }
+    setSendLinkLoading(true);
+    try {
+      const { auth } = await import("@/lib/firebase-client");
+      if (!auth) throw new Error("Firebase Auth is not initialized.");
+      const { sendSignInLinkToEmail } = await import("firebase/auth");
+
+      const actionCodeSettings = {
+        url: window.location.origin + window.location.pathname,
+        handleCodeInApp: true,
+      };
+
+      await sendSignInLinkToEmail(auth, email, actionCodeSettings);
+      window.localStorage.setItem("emailForSignIn", email);
+      toast.success("Sign-in link sent! Please check your email inbox.");
+    } catch (err: any) {
+      toast.error(err.message || "Failed to send sign-in link.");
+    } finally {
+      setSendLinkLoading(false);
     }
   }
 
@@ -237,7 +296,19 @@ function SignInForm({ onSwitch }: { onSwitch: () => void }) {
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="signin-password">Password</Label>
+        <div className="flex items-center justify-between">
+          <Label htmlFor="signin-password">Password</Label>
+          {isFirebaseEnabled && (
+            <button
+              type="button"
+              onClick={handleSendEmailLink}
+              disabled={sendLinkLoading}
+              className="text-xs text-primary hover:underline"
+            >
+              {sendLinkLoading ? "Sending link…" : "Sign in passwordless via email"}
+            </button>
+          )}
+        </div>
         <div className="relative">
           <Lock className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -284,7 +355,13 @@ function SignInForm({ onSwitch }: { onSwitch: () => void }) {
 }
 
 /* ---------- Sign Up form ---------- */
-function SignUpForm({ onSwitch }: { onSwitch: () => void }) {
+function SignUpForm({
+  onSwitch,
+  isFirebaseEnabled,
+}: {
+  onSwitch: () => void;
+  isFirebaseEnabled: boolean;
+}) {
   const { setAuthed, setView } = useApp();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -314,22 +391,53 @@ function SignUpForm({ onSwitch }: { onSwitch: () => void }) {
     if (!validate()) return;
     setLoading(true);
     try {
-      const res = await api<{
-        id: string;
-        email: string;
-        name: string | null;
-        onboardingComplete: boolean;
-        onboardingStep: number;
-      }>("/api/auth/register", {
-        method: "POST",
-        body: JSON.stringify({ name: name.trim(), email, password }),
-      });
-      setAuthed(true);
-      toast.success(`Account created. Welcome${res.name ? `, ${res.name}` : ""}!`);
-      setView("onboarding");
+      if (isFirebaseEnabled) {
+        const { auth } = await import("@/lib/firebase-client");
+        if (!auth) throw new Error("Firebase Auth is not initialized");
+
+        const { createUserWithEmailAndPassword, updateProfile } = await import("firebase/auth");
+        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+
+        await updateProfile(userCredential.user, {
+          displayName: name.trim(),
+        });
+
+        const idToken = await userCredential.user.getIdToken();
+
+        const res = await api<{
+          id: string;
+          email: string;
+          name: string | null;
+          onboardingComplete: boolean;
+          onboardingStep: number;
+        }>("/api/auth/firebase", {
+          method: "POST",
+          body: JSON.stringify({ idToken, name: name.trim() }),
+        });
+
+        setAuthed(true);
+        toast.success(`Account created. Welcome${res.name ? `, ${res.name}` : ""}!`);
+        setView("onboarding");
+      } else {
+        const res = await api<{
+          id: string;
+          email: string;
+          name: string | null;
+          onboardingComplete: boolean;
+          onboardingStep: number;
+        }>("/api/auth/register", {
+          method: "POST",
+          body: JSON.stringify({ name: name.trim(), email, password }),
+        });
+        setAuthed(true);
+        toast.success(`Account created. Welcome${res.name ? `, ${res.name}` : ""}!`);
+        setView("onboarding");
+      }
     } catch (err) {
       const msg =
         err instanceof ApiError
+          ? err.message
+          : err instanceof Error
           ? err.message
           : "Unable to create account. Please try again.";
       toast.error(msg);
@@ -451,7 +559,103 @@ function SignUpForm({ onSwitch }: { onSwitch: () => void }) {
 
 /* ---------- Main view ---------- */
 export function AuthView() {
+  const { setAuthed, setView } = useApp();
   const [tab, setTab] = useState<TabKey>("signin");
+  const [isFirebaseEnabled, setIsFirebaseEnabled] = useState(false);
+
+  React.useEffect(() => {
+    fetch("/api/auth/providers")
+      .then((r) => r.json())
+      .then((data) => {
+        setIsFirebaseEnabled(!!data.firebase);
+      })
+      .catch((e) => console.error("Error fetching providers:", e));
+  }, []);
+
+  React.useEffect(() => {
+    const checkEmailLink = async () => {
+      try {
+        const { auth } = await import("@/lib/firebase-client");
+        if (!auth) return;
+        const { isSignInWithEmailLink, signInWithEmailLink } = await import("firebase/auth");
+        if (isSignInWithEmailLink(auth, window.location.href)) {
+          let email = window.localStorage.getItem("emailForSignIn");
+          if (!email) {
+            email = window.prompt("Please provide your email for confirmation");
+          }
+          if (email) {
+            toast.loading("Completing passwordless sign-in...");
+            const result = await signInWithEmailLink(auth, email, window.location.href);
+            window.localStorage.removeItem("emailForSignIn");
+            const idToken = await result.user.getIdToken();
+
+            const res = await api<{
+              id: string;
+              email: string;
+              name: string | null;
+              onboardingComplete: boolean;
+              onboardingStep: number;
+            }>("/api/auth/firebase", {
+              method: "POST",
+              body: JSON.stringify({ idToken }),
+            });
+
+            setAuthed(true);
+            toast.dismiss();
+            toast.success(`Welcome back ${res.name || res.email}!`);
+            setView(res.onboardingComplete ? "overview" : "onboarding");
+          }
+        }
+      } catch (err: any) {
+        console.error("Email link sign in error:", err);
+        toast.dismiss();
+        toast.error(err.message || "Failed to sign in with email link.");
+      }
+    };
+    checkEmailLink();
+  }, [setAuthed, setView]);
+
+  async function handleOAuthSignIn(providerName: "google" | "github") {
+    try {
+      const { auth } = await import("@/lib/firebase-client");
+      if (!auth) {
+        toast.error("Firebase Auth not initialized.");
+        return;
+      }
+      const { GoogleAuthProvider, GithubAuthProvider, signInWithPopup } = await import("firebase/auth");
+      
+      const provider = providerName === "google" 
+        ? new GoogleAuthProvider() 
+        : new GithubAuthProvider();
+
+      const userCredential = await signInWithPopup(auth, provider);
+      const idToken = await userCredential.user.getIdToken();
+
+      const res = await api<{
+        id: string;
+        email: string;
+        name: string | null;
+        onboardingComplete: boolean;
+        onboardingStep: number;
+      }>("/api/auth/firebase", {
+        method: "POST",
+        body: JSON.stringify({ idToken }),
+      });
+
+      setAuthed(true);
+      toast.success(`Signed in successfully as ${res.name || res.email}!`);
+      setView(res.onboardingComplete ? "overview" : "onboarding");
+    } catch (err: any) {
+      console.error("OAuth sign-in error:", err);
+      toast.error(err.message || "Failed to sign in with OAuth provider.");
+    }
+  }
+
+  const GoogleIcon = () => (
+    <svg className="mr-2 h-4 w-4 shrink-0" aria-hidden="true" focusable="false" role="img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 488 512">
+      <path fill="currentColor" d="M488 261.8C488 403.3 391.1 504 248 504 110.8 504 0 393.2 0 256S110.8 8 248 8c66.8 0 123 24.5 166.3 64.9l-67.5 64.9C258.5 52.6 94.3 116.6 94.3 256c0 86.5 69.1 156.6 153.7 156.6 98.2 0 135-70.4 140.8-106.9H248v-85.3h236.1c2.3 12.7 3.9 24.9 3.9 41.4z"></path>
+    </svg>
+  );
 
   return (
     <div className="grid min-h-screen w-full grid-cols-1 bg-background lg:grid-cols-2">
@@ -500,12 +704,45 @@ export function AuthView() {
               </TabsList>
 
               <TabsContent value="signin" className="pt-6">
-                <SignInForm onSwitch={() => setTab("signup")} />
+                <SignInForm onSwitch={() => setTab("signup")} isFirebaseEnabled={isFirebaseEnabled} />
               </TabsContent>
               <TabsContent value="signup" className="pt-6">
-                <SignUpForm onSwitch={() => setTab("signin")} />
+                <SignUpForm onSwitch={() => setTab("signin")} isFirebaseEnabled={isFirebaseEnabled} />
               </TabsContent>
             </Tabs>
+
+            {isFirebaseEnabled && (
+              <>
+                <div className="relative my-4 flex items-center justify-center">
+                  <div className="absolute inset-0 flex items-center">
+                    <Separator />
+                  </div>
+                  <span className="relative bg-background px-3 text-xs uppercase text-muted-foreground">
+                    Or continue with
+                  </span>
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Button
+                    variant="outline"
+                    type="button"
+                    onClick={() => handleOAuthSignIn("google")}
+                    className="w-full"
+                  >
+                    <GoogleIcon />
+                    Google
+                  </Button>
+                  <Button
+                    variant="outline"
+                    type="button"
+                    onClick={() => handleOAuthSignIn("github")}
+                    className="w-full"
+                  >
+                    <Github className="mr-2 h-4 w-4" />
+                    GitHub
+                  </Button>
+                </div>
+              </>
+            )}
 
             <Separator className="my-6" />
 

@@ -266,6 +266,8 @@ export function SettingsView() {
     setDeleteOpen(false);
     try {
       await api("/api/auth/logout", { method: "POST" });
+      const { signOutFirebase } = await import("@/lib/firebase-client");
+      await signOutFirebase();
     } catch {
       /* ignore */
     }
@@ -280,6 +282,8 @@ export function SettingsView() {
     setSigningOut(true);
     try {
       await api("/api/auth/logout", { method: "POST" });
+      const { signOutFirebase } = await import("@/lib/firebase-client");
+      await signOutFirebase();
       toast.success("Signed out");
       setAuthed(false);
       setView("auth");

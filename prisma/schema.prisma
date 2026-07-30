@@ -17,6 +17,7 @@ model User {
   name                String?
   passwordHash        String?
   avatarUrl           String?
+  firebaseUid         String?  @unique
   onboardingComplete  Boolean  @default(false)
   onboardingStep      Int      @default(0)
   createdAt           DateTime @default(now())

@@ -66,8 +66,16 @@ function safeName(n: string) {
 // ─────────────────────────────────────────────────────────────────
 //  Safe ASCII: convert common Unicode to Latin-1 / ASCII equivalent
 // ─────────────────────────────────────────────────────────────────
-function safe(t: string): string {
-  return (t || "")
+function safe(t: any): string {
+  let val = "";
+  if (typeof t === "string") {
+    val = t;
+  } else if (t !== null && typeof t === "object") {
+    val = String(t.name || t.title || t.text || t);
+  } else {
+    val = String(t || "");
+  }
+  return val
     .replace(/[\u2014\u2013\u2012]/g, "-")
     .replace(/\u2011/g, "-")
     .replace(/[\u2018\u2019\u02BC]/g, "'")
