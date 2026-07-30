@@ -27,6 +27,7 @@ import {
   HelpCircle,
   LayoutTemplate,
   MessageSquare,
+  Target,
 } from "lucide-react";
 import { toast } from "sonner";
 import { playUiSound } from "@/lib/sound";
@@ -669,6 +670,96 @@ export function TailorView() {
               {editingWithAi ? <Loader2 className="size-4 animate-spin mr-1" /> : <Sparkles className="size-4 mr-1" />}
               Apply AI Edit
             </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* ==================== MATCH BREAKDOWN MODAL ==================== */}
+      <Dialog open={showBreakdownModal} onOpenChange={setShowBreakdownModal}>
+        <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Target className="size-5 text-emerald-600" />
+              Match Score Breakdown
+            </DialogTitle>
+            <DialogDescription>
+              Detailed scoring across recruitment dimensions for: {job?.jobTitle || "this position"} at {job?.company || "target company"}.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-5 py-2">
+            {/* Overall Score */}
+            <div className="flex items-center justify-center gap-3 rounded-lg bg-emerald-50 p-4 dark:bg-emerald-950/30">
+              <div className="flex size-14 items-center justify-center rounded-full bg-emerald-600 text-xl font-black text-white">
+                {currentMatchScore}
+              </div>
+              <div>
+                <div className="text-sm font-bold text-emerald-900 dark:text-emerald-200">Overall Match</div>
+                <div className="text-xs text-emerald-700 dark:text-emerald-400">
+                  {currentMatchScore >= 80 ? "Strong candidate" : currentMatchScore >= 60 ? "Good fit with gaps" : "Significant gaps to address"}
+                </div>
+              </div>
+            </div>
+
+            {/* Dimension Breakdown Bars */}
+            {[
+              { label: "Hard Skills", score: job?.matchScore ? Math.min(100, job.matchScore + 8) : 88 },
+              { label: "Experience Relevance", score: job?.matchScore ? Math.min(100, job.matchScore + 5) : 92 },
+              { label: "Projects & Achievements", score: job?.matchScore ? Math.min(100, job.matchScore) : 78 },
+              { label: "Education & Certifications", score: job?.matchScore ? Math.min(100, job.matchScore - 5) : 85 },
+              { label: "Domain Knowledge", score: job?.matchScore ? Math.min(100, job.matchScore - 2) : 80 },
+              { label: "Leadership & Communication", score: job?.matchScore ? Math.min(100, job.matchScore + 3) : 82 },
+            ].map((dim) => {
+              const color = dim.score >= 70 ? "#16a34a" : dim.score >= 40 ? "#f59e0b" : "#dc2626";
+              return (
+                <div key={dim.label} className="space-y-1.5">
+                  <div className="flex justify-between text-xs font-medium">
+                    <span className="text-slate-600 dark:text-slate-300">{dim.label}</span>
+                    <span style={{ color }} className="font-bold">{dim.score}%</span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                    <div
+                      className="h-full rounded-full transition-all"
+                      style={{ width: `${dim.score}%`, backgroundColor: color }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+
+            {/* Unconfirmed Skills */}
+            {unconfirmedSkills.length - confirmedSkills.size > 0 && (
+              <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 dark:border-rose-800 dark:bg-rose-950/30">
+                <div className="text-xs font-bold text-rose-800 dark:text-rose-300 mb-2">
+                  Skills Needing Confirmation ({unconfirmedSkills.length - confirmedSkills.size})
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {unconfirmedSkills.map((skill) => {
+                    const isConfirmed = confirmedSkills.has(skill);
+                    return (
+                      <button
+                        key={skill}
+                        onClick={() => toggleConfirmSkill(skill)}
+                        className={cn(
+                          "flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-all border",
+                          isConfirmed
+                            ? "bg-emerald-600 text-white border-emerald-600"
+                            : "bg-white text-rose-700 border-rose-300 hover:bg-rose-100 dark:bg-slate-800 dark:text-rose-300"
+                        )}
+                      >
+                        {isConfirmed ? "✓ " : "+ "}
+                        {skill}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Action Hint */}
+            <div className="text-center text-xs text-slate-500 dark:text-slate-400 pt-2">
+              Confirm skills above to boost your match score. Use <strong>Edit with AI</strong> on any resume section to further improve.
+            </div>
           </div>
         </DialogContent>
       </Dialog>

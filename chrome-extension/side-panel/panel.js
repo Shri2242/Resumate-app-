@@ -155,6 +155,13 @@ async function handleAnalyze() {
 
     const compName = currentJob.company || result.job?.company || "Target Company";
     fetchCompanyReviews(compName);
+
+    // Fetch AI Company Intelligence (was defined but never called)
+    fetchCompanyIntelligence(
+      compName,
+      currentJob.jobTitle || result.job?.jobTitle || "",
+      currentJob.description || ""
+    );
   } catch (err) {
     alert(err.message || "Analysis failed. Make sure you're logged in.");
   } finally {
@@ -685,25 +692,35 @@ async function handleReload() {
     chrome.runtime.sendMessage(
       { type: MESSAGES.EXTRACT_JOB, url: tab.url, force: true },
       (response) => {
-        hideLoading();
         const jobData = (!chrome.runtime.lastError && response?.ok) ? response.jobData : null;
         if (jobData?.description && jobData.description.length > 30) {
           currentJob = jobData;
           updateStatus("active", `Job reloaded: ${currentJob.platform || "generic"}`);
           renderJob(currentJob);
           showSection("main-content");
+          hideLoading();
           handleAnalyze();
-        } else if (!currentJob) {
+        } else if (currentJob) {
+          // Extraction failed but we have existing job data — re-analyze with what we have
+          hideLoading();
+          updateStatus("active", `Using saved details: ${currentJob.company || "manual"}`);
+          handleAnalyze();
+        } else {
+          hideLoading();
           updateStatus("inactive", "Cannot read this page");
           showSection("no-job");
-        } else {
-          alert("Could not re-extract job from this page. Keeping existing job details.");
         }
       }
     );
   } catch (err) {
     hideLoading();
-    alert("Reload failed: " + (err.message || err));
+    // Even on exception, if we have existing job data, re-analyze it
+    if (currentJob) {
+      updateStatus("active", `Using saved details: ${currentJob.company || "manual"}`);
+      handleAnalyze();
+    } else {
+      alert("Reload failed: " + (err.message || err));
+    }
   }
 }
 
@@ -723,17 +740,18 @@ async function handleManualExtract() {
       (response) => {
         hideLoading();
         if (chrome.runtime.lastError || !response || !response.ok) {
-          // If auto extraction failed, open the manual entry dialog so the user can paste details
+          // Auto extraction failed — open manual entry dialog
           openManualDialog();
           return;
         }
-        if (response.jobData?.description) {
+        if (response.jobData?.description && response.jobData.description.length > 20) {
           currentJob = response.jobData;
           updateStatus("active", "Job extracted");
           renderJob(currentJob);
           showSection("main-content");
+          handleAnalyze();
         } else {
-          // If auto extraction failed, open the manual entry dialog so the user can paste details
+          // Auto extraction returned too little content — open manual entry dialog
           openManualDialog();
         }
       }
@@ -786,6 +804,12 @@ function saveManualJob() {
     return;
   }
 
+  if (!company) {
+    alert("Please enter a Company Name.");
+    document.getElementById("manual-company")?.focus();
+    return;
+  }
+
   if (!description || description.length < 20) {
     alert("Please paste a job description (at least 20 characters).");
     document.getElementById("manual-description")?.focus();
@@ -794,16 +818,23 @@ function saveManualJob() {
 
   currentJob = {
     jobTitle: title,
-    company: company || "Company",
+    company: company,
     location: location || "",
     description: description,
+    url: "",
     platform: "manual",
   };
+
+  // Reset previous analysis so handleAnalyze runs fresh
+  analysisResult = null;
+  tailorResult = null;
+  document.getElementById("analysis-results").classList.add("hidden");
 
   closeManualDialog();
   renderJob(currentJob);
   updateStatus("active", "Manual entry");
   showSection("main-content");
+  document.getElementById("analyze-btn").textContent = "Analyze Job";
   handleAnalyze();
 }
 
