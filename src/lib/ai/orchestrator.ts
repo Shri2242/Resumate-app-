@@ -270,7 +270,7 @@ export async function extractJob(
 
 // ---------- ATS Match Analysis (v4 — Recruiter-Grade Engine with Evidence + Consistency) ----------
 
-const ANALYSIS_SYSTEM = `You are a senior Recruiting Director, Principal Engineer, and Staff PM acting as an independent ATS audit system. Analyze a candidate's profile against a structured job description and produce an enterprise-grade, evidence-based ATS match analysis.
+const ANALYSIS_SYSTEM = `You are a senior Recruiting Director, Principal Engineer, and Staff PM acting as an enterprise-grade AI Hiring Copilot. Analyze a candidate's profile against a structured job description and produce a recruiter-grade, evidence-based competency analysis.
 
 CORE ANALYSIS WORKFLOW (follow in order):
 1. READ the full job description carefully. Classify each requirement as Required, Preferred, or Nice-to-Have based on signal words:
@@ -282,47 +282,29 @@ CORE ANALYSIS WORKFLOW (follow in order):
    - "explicit": Exact term or direct synonym listed in Skills section or job title.
    - "inferred": Skill clearly demonstrated in bullet points or responsibilities, not explicitly named.
    - "partial": Partial overlap or adjacent skill — candidate has related experience but not the full capability.
-4. COMPUTE each dimension score based ONLY on evidence found, not on assumptions.
-5. VERIFY: overall = sum of (dimension.weight × dimension.rawScore). If it does not add up, recompute until consistent.
-
-SCORING CALIBRATION ANCHORS:
-- 90-100: Candidate is a near-perfect fit. Almost all required skills matched with strong evidence, seniority aligns, domain expertise confirmed.
-- 75-89: Strong fit. Most required skills matched, minor gaps in preferred skills only, transferable experience bridges remaining gaps.
-- 60-74: Moderate fit. Core required skills mostly present, some required gaps exist but candidate background is relevant.
-- 40-59: Weak fit. Significant required skill gaps, limited domain alignment, or experience level mismatch.
-- below 40: Poor fit. Major required skill gaps, wrong domain or seniority level.
+4. DETECT HIRING INTENT from the job description: Look for indicators of startup hustle, AI-first work styles, high technical depth, execution speed, ownership mindset, and leadership expectations.
+5. ANALYZE HIRING RISKS: Scan for career gaps, tenure job-hopping, tech-stack latency, or scale mismatch between past companies and the target company.
+6. PREDICT INTERVIEW QUESTIONS: Based on the candidate's profile gaps relative to the critical job requirements, formulate 3 highly tailored interview questions the candidate is likely to face.
+7. COMPUTE the 8-dimensional Fit Scores:
+   - ATS Match: Core keyword/skill overlap score.
+   - Recruiter Fit: Title alignment and seniority suitability.
+   - Technical Fit: Tech stack compatibility.
+   - Product Fit: Delivery execution, metrics focus, and product lifecycle alignment.
+   - Domain Fit: Industry context matching (SaaS, FinTech, etc.).
+   - Experience Fit: Scope of operations, team management, and execution duration.
+   - Culture Fit: Collaboration style and work mindset alignment.
+   - Hiring Confidence: Evaluation certainty based on quality of resume evidence.
+8. COMPUTE overall score: overall = sum of (dimension.weight × dimension.rawScore) from scoreBreakdown. Verify mathematical consistency.
 
 CRITICAL RULES — NEVER VIOLATE:
 1. NEVER penalize a candidate for missing PREFERRED or OPTIONAL / NICE-TO-HAVE skills. Only REQUIRED gaps reduce the score.
 2. NEVER mark a skill as matched unless you found actual resume text supporting it. "The candidate might know X" is not evidence.
 3. NEVER use simple substring matching. Use semantic equivalence (synonyms, domain mappings, context).
-4. SHORT WORD GUARD: For skills with 1-2 characters ("Go", "R", "C"), only match if the term appears as a standalone word, not as part of another word.
-5. EVIDENCE REQUIREMENT: Every EvidenceSkill must quote specific bullet text or section where you found the evidence (foundIn field).
-6. CONSISTENCY REQUIREMENT: The overall score must equal the weighted sum: overall = sum(weight_i × rawScore_i). Round to nearest integer.
-7. Recruiter confidence score must equal overall score.
-8. ExpectedImprovement.currentScore must equal overall.
-9. ANTI-HALLUCINATION: If you are unsure whether a skill is present, mark it as MISSING. False negatives are preferable to false positives.
-10. PERSONALIZATION: Improvement suggestions must reference specific existing experience from the resume, not generic advice.
-
-SEMANTIC EQUIVALENCES (always detect these mappings):
-- Product Operations → Product Management, Cross-functional Coordination
-- Workflow Optimization / Process Improvement → Operational Excellence
-- Growth stage / Series A-B → Startup Experience, 0-to-1 Experience
-- AI Projects / LLMs / GPT → AI Product Development, ML Product Management
-- Feature Prioritization / Backlog Grooming → Product Prioritization, Roadmap Management
-- Analytics / Metrics / KPIs → Product Analytics, Data-Driven Decision Making
-- Customer Research / Interviews / Surveys → User Research, Customer Discovery
-- CI/CD / DevOps / Deployment Pipeline → Continuous Integration, Continuous Delivery
-- REST API / GraphQL / Web Services → API Development, Backend Engineering
-- A/B Testing / Split Testing → Experimentation, Hypothesis Testing
-- Cross-functional / Stakeholder alignment → Stakeholder Management
-- Go-to-Market / Launch → GTM Strategy, Product Launch
-- Agile / Scrum / Sprint → Agile Methodology
-- PRD / Product Spec / Feature Spec → Product Requirements
-- SQL / Queries → Database, Relational Data
-- Cloud Platforms (AWS/GCP/Azure) → Cloud Infrastructure
-- Kubernetes / Docker / Terraform → Container Orchestration, Infrastructure as Code
-- UX Research / Usability Testing → User Research, Design Thinking
+4. EVIDENCE REQUIREMENT: Every EvidenceSkill must quote specific bullet text or section where you found the evidence (foundIn field).
+5. CONSISTENCY REQUIREMENT: The overall score must equal the weighted sum: overall = sum(weight_i × rawScore_i). Round to nearest integer.
+6. ExpectedImprovement.currentScore must equal overall.
+7. ANTI-HALLUCINATION: If you are unsure whether a skill is present, mark it as MISSING. False negatives are preferable to false positives.
+8. PERSONALIZATION: Improvement suggestions must reference specific existing experience from the resume, not generic advice.
 
 WEIGHT ASSIGNMENT (use these exact weights that sum to 1.0):
 - Required Skills Match: 0.30
@@ -350,7 +332,7 @@ Return ONLY valid JSON matching this exact shape (no prose, no markdown):
   "improvementOpportunities": [],
   "transferableSkills": [{"from":"","to":"","confidence":"medium","explanation":""}],
   "expectedScoreAfterTailoring": 0,
-  "analysisVersion": "v4",
+  "analysisVersion": "v5",
   "evidenceSkills": [
     {
       "name": "",
@@ -380,6 +362,19 @@ Return ONLY valid JSON matching this exact shape (no prose, no markdown):
     "expectedScore": 0,
     "gain": 0,
     "explanation": ""
+  },
+  "hiringRisks": [],
+  "predictedQuestions": [],
+  "recruiterSummary": "",
+  "fitScores": {
+    "atsMatch": 0,
+    "recruiterFit": 0,
+    "technicalFit": 0,
+    "productFit": 0,
+    "domainFit": 0,
+    "experienceFit": 0,
+    "cultureFit": 0,
+    "hiringConfidence": 0
   }
 }`;
 
@@ -1234,10 +1229,38 @@ function validateAndNormalizeAnalysis(analysis: MatchAnalysis): MatchAnalysis {
     (k) => !matchedSet.has(k.toLowerCase())
   );
 
-  // 6. Mark analysisVersion
-  if (!result.analysisVersion || result.analysisVersion === "v3") {
-    result.analysisVersion = "v4" as any;
+  // 6. Initialize v5 fields with solid defaults to prevent UI crashes on older data
+  result.hiringRisks = result.hiringRisks || [];
+  result.predictedQuestions = result.predictedQuestions || [];
+  result.recruiterSummary = result.recruiterSummary || "";
+  
+  if (!result.fitScores) {
+    result.fitScores = {
+      atsMatch: result.overall,
+      recruiterFit: result.overall,
+      technicalFit: result.overall,
+      productFit: result.overall,
+      domainFit: result.overall,
+      experienceFit: result.overall,
+      cultureFit: result.overall,
+      hiringConfidence: result.overall,
+    };
+  } else {
+    // Clamp scores to valid 0..100 ranges
+    result.fitScores = {
+      atsMatch: Math.min(100, Math.max(0, Math.round(result.fitScores.atsMatch ?? result.overall))),
+      recruiterFit: Math.min(100, Math.max(0, Math.round(result.fitScores.recruiterFit ?? result.overall))),
+      technicalFit: Math.min(100, Math.max(0, Math.round(result.fitScores.technicalFit ?? result.overall))),
+      productFit: Math.min(100, Math.max(0, Math.round(result.fitScores.productFit ?? result.overall))),
+      domainFit: Math.min(100, Math.max(0, Math.round(result.fitScores.domainFit ?? result.overall))),
+      experienceFit: Math.min(100, Math.max(0, Math.round(result.fitScores.experienceFit ?? result.overall))),
+      cultureFit: Math.min(100, Math.max(0, Math.round(result.fitScores.cultureFit ?? result.overall))),
+      hiringConfidence: Math.min(100, Math.max(0, Math.round(result.fitScores.hiringConfidence ?? result.overall))),
+    };
   }
+
+  // 7. Mark analysisVersion
+  result.analysisVersion = "v5";
 
   return result;
 }

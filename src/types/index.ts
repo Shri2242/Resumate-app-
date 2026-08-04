@@ -211,7 +211,7 @@ export interface MatchAnalysis {
   improvementOpportunities?: string[];
   transferableSkills?: TransferableSkill[];
   expectedScoreAfterTailoring?: number;
-  analysisVersion?: "v1" | "v2" | "v3" | "v4";
+  analysisVersion?: "v1" | "v2" | "v3" | "v4" | "v5";
 
   // ---- v3 fields (recruiter-grade details) ----
   evidenceSkills?: EvidenceSkill[];
@@ -219,6 +219,21 @@ export interface MatchAnalysis {
   recruiterConfidence?: RecruiterConfidence;
   expectedImprovement?: ExpectedImprovement;
   missingOptional?: string[];
+
+  // ---- v5 fields (AI Hiring Copilot) ----
+  hiringRisks?: string[];
+  predictedQuestions?: string[];
+  recruiterSummary?: string;
+  fitScores?: {
+    atsMatch: number;
+    recruiterFit: number;
+    technicalFit: number;
+    productFit: number;
+    domainFit: number;
+    experienceFit: number;
+    cultureFit: number;
+    hiringConfidence: number;
+  };
 }
 
 // ---- Resume tailoring ----

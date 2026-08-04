@@ -559,9 +559,10 @@ function ResultsView({
 }) {
   const { job, analysis, matchScore } = result;
   const color = scoreColor(matchScore);
-  const isV2 = ["v2", "v3", "v4"].includes(analysis.analysisVersion ?? "");
-  const isV3 = ["v3", "v4"].includes(analysis.analysisVersion ?? "");
-  const isV4 = analysis.analysisVersion === "v4";
+  const isV2 = ["v2", "v3", "v4", "v5"].includes(analysis.analysisVersion ?? "");
+  const isV3 = ["v3", "v4", "v5"].includes(analysis.analysisVersion ?? "");
+  const isV4 = ["v4", "v5"].includes(analysis.analysisVersion ?? "");
+  const isV5 = analysis.analysisVersion === "v5";
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-8 md:px-6">
@@ -603,6 +604,23 @@ function ResultsView({
             color={color}
             fitSummary={analysis.fitSummary}
           />
+
+          {/* 1a. AI Hiring Copilot additions (v5 only) */}
+          {isV5 && analysis.fitScores && (
+            <FitScoresCard fitScores={analysis.fitScores} />
+          )}
+
+          {isV5 && analysis.recruiterSummary && (
+            <RecruiterSummaryCard summary={analysis.recruiterSummary} />
+          )}
+
+          {isV5 && analysis.hiringRisks && analysis.hiringRisks.length > 0 && (
+            <HiringRisksCard risks={analysis.hiringRisks} />
+          )}
+
+          {isV5 && analysis.predictedQuestions && analysis.predictedQuestions.length > 0 && (
+            <PredictedQuestionsCard questions={analysis.predictedQuestions} />
+          )}
 
           {/* 1b. Recruiter Confidence (v3 only) */}
           {isV3 && analysis.recruiterConfidence && (
@@ -900,6 +918,132 @@ function MatchScoreCard({
             </p>
           </div>
         </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* v5: AI Hiring Copilot Additions                                     */
+/* ------------------------------------------------------------------ */
+
+function FitScoresCard({ fitScores }: { fitScores: NonNullable<MatchAnalysis["fitScores"]> }) {
+  const scores = [
+    { label: "ATS Match", value: fitScores.atsMatch, desc: "Keyword and semantic skill coverage" },
+    { label: "Recruiter Fit", value: fitScores.recruiterFit, desc: "Title matching and seniority level alignment" },
+    { label: "Technical Fit", value: fitScores.technicalFit, desc: "Engineering depth and stack compatibility" },
+    { label: "Product Fit", value: fitScores.productFit, desc: "Metrics orientation and delivery focus" },
+    { label: "Domain Fit", value: fitScores.domainFit, desc: "Industry context suitability (e.g. SaaS, FinTech)" },
+    { label: "Experience Fit", value: fitScores.experienceFit, desc: "Scope of work, tenure, and responsibility levels" },
+    { label: "Culture Fit", value: fitScores.cultureFit, desc: "Working style and startup maturity alignment" },
+    { label: "Hiring Confidence", value: fitScores.hiringConfidence, desc: "Evaluation certainty based on resume evidence" }
+  ];
+
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Target className="size-4 text-muted-foreground" />
+          Hiring Fit Scores Matrix
+        </CardTitle>
+        <CardDescription>
+          Multi-dimensional semantic fit evaluated across candidate background competencies.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          {scores.map((score, i) => (
+            <div key={i} className="space-y-1.5 border rounded-lg p-3 bg-slate-50/50 dark:bg-slate-900/50">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-foreground">{score.label}</span>
+                <span className="text-xs font-bold" style={{ color: scoreColor(score.value) }}>
+                  {score.value}%
+                </span>
+              </div>
+              <Progress value={score.value} className="h-1.5" style={{ "--progress-fill": scoreColor(score.value) } as any} />
+              <p className="text-[10px] text-muted-foreground leading-relaxed pt-0.5">
+                {score.desc}
+              </p>
+            </div>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function RecruiterSummaryCard({ summary }: { summary: string }) {
+  return (
+    <Card className="border-primary/20 bg-primary/5">
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-base text-primary">
+          <Sparkles className="size-4" />
+          AI Recruiter Pitch Summary
+        </CardTitle>
+        <CardDescription className="text-primary/70">
+          Executive shortlisting evaluation and highlights.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <p className="text-sm leading-relaxed text-foreground whitespace-pre-line">
+          {summary}
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
+
+function HiringRisksCard({ risks }: { risks: string[] }) {
+  if (risks.length === 0) return null;
+  return (
+    <Card className="border-rose-200 dark:border-rose-500/30 bg-rose-50/50 dark:bg-rose-500/5">
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-base text-rose-700 dark:text-rose-400">
+          <ShieldAlert className="size-4" />
+          Hiring Concern & Risk Analysis
+        </CardTitle>
+        <CardDescription className="text-rose-700/70 dark:text-rose-400/70">
+          Potential interview red flags, seniority alignment concerns, or gaps to address.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <ul className="space-y-2.5">
+          {risks.map((risk, i) => (
+            <li key={i} className="flex gap-3 text-sm leading-relaxed">
+              <AlertTriangle className="size-4 mt-0.5 shrink-0 text-rose-600 dark:text-rose-400" />
+              <span className="text-foreground">{risk}</span>
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
+  );
+}
+
+function PredictedQuestionsCard({ questions }: { questions: string[] }) {
+  if (questions.length === 0) return null;
+  return (
+    <Card className="border-amber-200 dark:border-amber-500/30 bg-amber-50/50 dark:bg-amber-500/5">
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-base text-amber-700 dark:text-amber-400">
+          <Lightbulb className="size-4" />
+          Predicted Interview Questions
+        </CardTitle>
+        <CardDescription className="text-amber-700/70 dark:text-amber-400/70">
+          Likely behavior/technical prompts tailored to your experience gaps.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <ul className="space-y-3">
+          {questions.map((q, i) => (
+            <li key={i} className="flex gap-3 text-sm leading-relaxed bg-white dark:bg-slate-900 border rounded-lg p-3 shadow-sm">
+              <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-500/20 text-xs font-bold text-amber-800 dark:text-amber-300">
+                {i + 1}
+              </span>
+              <span className="text-foreground font-medium">{q}</span>
+            </li>
+          ))}
+        </ul>
       </CardContent>
     </Card>
   );
