@@ -211,7 +211,7 @@ export interface MatchAnalysis {
   improvementOpportunities?: string[];
   transferableSkills?: TransferableSkill[];
   expectedScoreAfterTailoring?: number;
-  analysisVersion?: "v1" | "v2" | "v3";
+  analysisVersion?: "v1" | "v2" | "v3" | "v4";
 
   // ---- v3 fields (recruiter-grade details) ----
   evidenceSkills?: EvidenceSkill[];

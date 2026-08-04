@@ -3,22 +3,26 @@ import { db } from "@/lib/db";
 import { withAuth } from "@/lib/auth";
 import { getProfileForUser, ensureSettings } from "@/lib/profile";
 import { tailorResume } from "@/lib/ai/orchestrator";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { rateLimitError } from "@/lib/api-error";
+import { parseBody, TailorResumeSchema } from "@/lib/validation";
 import type { JobData, MatchAnalysis } from "@/types";
+
+// Rate limit: 20 tailor calls per user per hour.
+const RATE_LIMIT = { windowMs: 60 * 60 * 1000, max: 20 };
 
 // POST: { jobAnalysisId }
 // Generates a tailored resume from the user's master profile for the given job.
 // Saves a ResumeVersion record.
 export const POST = withAuth(async (user, req) => {
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  const { allowed, resetAt } = checkRateLimit(`tailor:${user.id}`, RATE_LIMIT);
+  if (!allowed) return rateLimitError(resetAt);
+
+  const parsed = await parseBody(req, TailorResumeSchema);
+  if (!parsed.ok) {
+    return NextResponse.json({ error: parsed.error }, { status: parsed.status });
   }
-  const { jobAnalysisId } = body as { jobAnalysisId?: string };
-  if (!jobAnalysisId) {
-    return NextResponse.json({ error: "jobAnalysisId required" }, { status: 400 });
-  }
+  const { jobAnalysisId } = parsed.data;
 
   const jobAnalysis = await db.jobAnalysis.findFirst({
     where: { id: jobAnalysisId, userId: user.id },
@@ -44,6 +48,7 @@ export const POST = withAuth(async (user, req) => {
       settings.aiAggressiveness as "conservative" | "balanced" | "aggressive"
     );
   } catch (e) {
+    console.error("[tailor/resume] tailorResume failed:", e);
     return NextResponse.json(
       { error: "Tailoring failed. Please try again." },
       { status: 502 }

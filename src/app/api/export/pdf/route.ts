@@ -91,8 +91,8 @@ function esc(t: string): string {
   return safe(t).replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)").replace(/[\r\n]/g, " ");
 }
 
-const CHAR_WIDTH_REGULAR = 0.52;
-const CHAR_WIDTH_BOLD    = 0.56;
+const CHAR_WIDTH_REGULAR = 0.45;
+const CHAR_WIDTH_BOLD    = 0.49;
 
 function textWidth(text: string, size: number, bold = false): number {
   return safe(text).length * size * (bold ? CHAR_WIDTH_BOLD : CHAR_WIDTH_REGULAR);
@@ -129,6 +129,7 @@ interface Op {
   font: "F1" | "F2";   // F1 = Helvetica, F2 = Helvetica-Bold
   size: number;
   color?: string;
+  page?: number;
 }
 
 interface LineOp {
@@ -137,6 +138,7 @@ interface LineOp {
   x2: number; y2: number;
   width?: number;
   color?: string;
+  page?: number;
 }
 
 interface RectOp {
@@ -144,6 +146,7 @@ interface RectOp {
   x: number; y: number;
   w: number; h: number;
   color: string;
+  page?: number;
 }
 
 type DrawOp = Op | LineOp | RectOp;
@@ -180,24 +183,33 @@ function buildShrikantPdf(t: TailoredContent, PW: number, PH: number): Uint8Arra
   const CW = MR - ML;
   const ops: DrawOp[] = [];
   let y = PH - 40;
+  let currentPage = 0;
+
+  const newPage = () => {
+    currentPage++;
+    y = PH - 40;
+  };
 
   const p = t.personalInfo || {} as typeof t.personalInfo;
   const gap = (pts: number) => { y -= pts; };
   const addText = (text: string, x: number, yPos: number, font: "F1" | "F2", size: number, color = "0 0 0") => {
-    ops.push({ type: "text", x, y: yPos, text: esc(text), font, size, color });
+    ops.push({ type: "text", x, y: yPos, text: esc(text), font, size, color, page: currentPage });
   };
   const addTextRight = (text: string, xRight: number, yPos: number, font: "F1" | "F2", size: number, color = "0.3 0.3 0.3") => {
     const w = textWidth(text, size, font === "F2");
     addText(text, xRight - w, yPos, font, size, color);
   };
   const addHLine = (yPos: number, color = "0.12 0.23 0.54") => {
-    ops.push({ type: "line", x1: ML, y1: yPos, x2: MR, y2: yPos, width: 0.6, color });
+    ops.push({ type: "line", x1: ML, y1: yPos, x2: MR, y2: yPos, width: 0.6, color, page: currentPage });
   };
   const addWrapped = (text: string, x: number, startY: number, font: "F1" | "F2", size: number, maxW: number, color = "0 0 0", leading = 1.35): number => {
     const lines = wrap(text, maxW, size, font === "F2");
     let cy = startY;
     for (const l of lines) {
-      if (cy < 40) break;
+      if (cy < 40) {
+        newPage();
+        cy = y;
+      }
       addText(l, x, cy, font, size, color);
       cy -= size * leading;
     }
@@ -205,7 +217,9 @@ function buildShrikantPdf(t: TailoredContent, PW: number, PH: number): Uint8Arra
   };
   const sectionHeader = (title: string) => {
     gap(10);
-    if (y < 60) return;
+    if (y < 60) {
+      newPage();
+    }
     addText(title.toUpperCase(), ML, y, "F2", 10, "0.12 0.23 0.54");
     y -= 13;
     addHLine(y);
@@ -239,10 +253,11 @@ function buildShrikantPdf(t: TailoredContent, PW: number, PH: number): Uint8Arra
   if (t.education?.length) {
     sectionHeader("EDUCATION");
     for (const ed of t.education) {
-      if (y < 50) break;
+      if (y < 50) {
+        newPage();
+      }
       const leftStr = safe(`${ed.institution || ""}, ${ed.degree || ""}`);
       const rightStr = safe(ed.graduationDate || ed.location || "");
-      const rightW = textWidth(rightStr, 9, false);
 
       addText(leftStr, ML, y, "F2", 9.5, "0 0 0");
       if (rightStr) addTextRight(rightStr, MR, y, "F1", 9, "0.3 0.3 0.3");
@@ -255,7 +270,9 @@ function buildShrikantPdf(t: TailoredContent, PW: number, PH: number): Uint8Arra
   if (t.experiences?.length) {
     sectionHeader("EXPERIENCE");
     for (const e of t.experiences) {
-      if (y < 50) break;
+      if (y < 50) {
+        newPage();
+      }
       const companyStr = safe(e.company || "");
       const locStr     = safe(e.location ? `(${e.location})` : "");
       const titleStr   = safe(e.title || "");
@@ -275,13 +292,17 @@ function buildShrikantPdf(t: TailoredContent, PW: number, PH: number): Uint8Arra
 
       if (e.bulletPoints?.length) {
         for (const b of e.bulletPoints) {
-          if (y < 45) break;
+          if (y < 45) {
+            newPage();
+          }
           const bLines = wrap(b, CW - 16, 8.5, false);
           addText("-", ML + 6, y, "F1", 8.5, "0.12 0.23 0.54");
           addText(bLines[0], ML + 14, y, "F1", 8.5, "0.1 0.1 0.15");
           y -= 11.5;
           for (let i = 1; i < bLines.length; i++) {
-            if (y < 45) break;
+            if (y < 45) {
+              newPage();
+            }
             addText(bLines[i], ML + 14, y, "F1", 8.5, "0.1 0.1 0.15");
             y -= 11.5;
           }
@@ -306,10 +327,11 @@ function buildShrikantPdf(t: TailoredContent, PW: number, PH: number): Uint8Arra
   if (t.projects?.length) {
     sectionHeader("PROJECTS");
     for (const pr of t.projects) {
-      if (y < 50) break;
+      if (y < 50) {
+        newPage();
+      }
       const titleStr = safe(`${pr.title || ""}${pr.technologies?.length ? " (" + pr.technologies.join(", ") + ")" : ""}`);
       const dates = [safe(pr.startDate || ""), safe(pr.endDate || "")].filter(Boolean).join(" - ");
-      const datesW = textWidth(dates, 9, false);
 
       addText(titleStr, ML, y, "F2", 9.5, "0 0 0");
       if (dates) addTextRight(dates, MR, y, "F1", 9, "0.3 0.3 0.3");
@@ -322,7 +344,7 @@ function buildShrikantPdf(t: TailoredContent, PW: number, PH: number): Uint8Arra
     }
   }
 
-  return assemblePdf(ops, PW, PH);
+  return trimmedAssemblePdf(ops, PW, PH);
 }
 
 // ═════════════════════════════════════════════════════════════════
@@ -457,7 +479,7 @@ function buildModernBluePdf(t: TailoredContent, PW: number, PH: number): Uint8Ar
     y = addWrapped(`Technical: ${techList}`, ML, y, "F1", 9, CW, "0.2 0.25 0.3", 1.35);
   }
 
-  return assemblePdf(ops, PW, PH);
+  return trimmedAssemblePdf(ops, PW, PH);
 }
 
 // ═════════════════════════════════════════════════════════════════
@@ -614,7 +636,7 @@ function buildSidebarPdf(t: TailoredContent, PW: number, PH: number): Uint8Array
     }
   }
 
-  return assemblePdf(ops, PW, PH);
+  return trimmedAssemblePdf(ops, PW, PH);
 }
 
 // ═════════════════════════════════════════════════════════════════
@@ -734,7 +756,7 @@ function buildIcePdf(t: TailoredContent, PW: number, PH: number): Uint8Array {
     gap(4);
   }
 
-  return assemblePdf(ops, PW, PH);
+  return trimmedAssemblePdf(ops, PW, PH);
 }
 
 // ═════════════════════════════════════════════════════════════════
@@ -858,7 +880,7 @@ function buildScimicsPdf(t: TailoredContent, PW: number, PH: number): Uint8Array
     }
   }
 
-  return assemblePdf(ops, PW, PH);
+  return trimmedAssemblePdf(ops, PW, PH);
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -907,7 +929,45 @@ function buildStream(ops: DrawOp[]): string {
 }
 
 // ─────────────────────────────────────────────────────────────────
-//  Assemble a minimal valid PDF 1.4 document
+//  Trim page height to content — removes blank bottom space (for single-page resumes only)
+// ─────────────────────────────────────────────────────────────────
+function trimmedAssemblePdf(ops: DrawOp[], pageW: number, pageH: number, bottomPad = 30): Uint8Array {
+  // If we have operations on subsequent pages, do not trim page height!
+  const maxPage = ops.reduce((m, op) => Math.max(m, op.page || 0), 0);
+  if (maxPage > 0) {
+    return assemblePdf(ops, pageW, pageH);
+  }
+
+  // Find the lowest y position across all draw ops
+  let minY = pageH;
+  for (const op of ops) {
+    if (op.type === "text") minY = Math.min(minY, op.y);
+    else if (op.type === "line") minY = Math.min(minY, op.y1, op.y2);
+    else if (op.type === "rect") minY = Math.min(minY, op.y);
+  }
+
+  // Content height = pageH - minY, with a small bottom padding
+  const usedHeight = pageH - minY + bottomPad;
+
+  // Clamp: never exceed original A4 and never be less than 100pts
+  const trimmedH = Math.max(100, Math.min(pageH, usedHeight));
+
+  // The coordinate system in PDF is bottom-up (y=0 is bottom).
+  // Our ops use "y from top" flipped coordinates, so we must
+  // shift all y-values by the difference to align to the new page height.
+  const delta = pageH - trimmedH;
+  const shiftedOps: DrawOp[] = ops.map(op => {
+    if (op.type === "text") return { ...op, y: op.y - delta };
+    if (op.type === "line") return { ...op, y1: op.y1 - delta, y2: op.y2 - delta };
+    if (op.type === "rect") return { ...op, y: op.y - delta };
+    return op;
+  });
+
+  return assemblePdf(shiftedOps, pageW, trimmedH);
+}
+
+// ─────────────────────────────────────────────────────────────────
+//  Assemble a minimal valid PDF 1.4 document (supports multi-page dynamically)
 // ─────────────────────────────────────────────────────────────────
 function assemblePdf(ops: DrawOp[], pageW: number, pageH: number): Uint8Array {
   function latin1(s: string): Uint8Array {
@@ -924,37 +984,69 @@ function assemblePdf(ops: DrawOp[], pageW: number, pageH: number): Uint8Array {
     return out;
   }
 
-  const stream = buildStream(ops);
-  const streamBytes = latin1(stream);
+  // Group operations by page
+  const maxPage = ops.reduce((m, op) => Math.max(m, op.page || 0), 0);
+  const pageCount = maxPage + 1;
 
-  const hdr    = latin1("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
-  const obj1   = latin1("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
-  const obj2   = latin1("2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n");
-  const obj3   = latin1(
-    `3 0 obj\n<< /Type /Page /Parent 2 0 R\n   /MediaBox [0 0 ${pageW} ${pageH}]\n   /Contents 4 0 R\n   /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >>\n>>\nendobj\n`
-  );
-  const obj4hdr = latin1(`4 0 obj\n<< /Length ${streamBytes.length} >>\nstream\n`);
-  const obj4ftr = latin1("\nendstream\nendobj\n");
-  const obj5   = latin1("5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n");
-  const obj6   = latin1("6 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>\nendobj\n");
+  const pageStreams: Uint8Array[] = [];
+  for (let i = 0; i < pageCount; i++) {
+    const pageOps = ops.filter(op => (op.page || 0) === i);
+    const stream = buildStream(pageOps);
+    pageStreams.push(latin1(stream));
+  }
 
-  const offsets = [
-    hdr.length,
-    hdr.length + obj1.length,
-    hdr.length + obj1.length + obj2.length,
-    hdr.length + obj1.length + obj2.length + obj3.length,
-    hdr.length + obj1.length + obj2.length + obj3.length + obj4hdr.length + streamBytes.length + obj4ftr.length,
-    hdr.length + obj1.length + obj2.length + obj3.length + obj4hdr.length + streamBytes.length + obj4ftr.length + obj5.length,
-  ];
+  // We will build objects list dynamically
+  const objects: Uint8Array[] = [];
+  const offsets: number[] = [];
 
-  const xrefOff = offsets[5] + obj6.length;
+  const hdr = latin1("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
+  let currentOffset = hdr.length;
+
+  const addObj = (bytes: Uint8Array) => {
+    offsets.push(currentOffset);
+    objects.push(bytes);
+    currentOffset += bytes.length;
+  };
+
+  // Object 1: Catalog
+  addObj(latin1("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"));
+
+  // Object 2: Pages list
+  const kidsStr = Array.from({ length: pageCount }, (_, i) => `${3 + i * 2} 0 R`).join(" ");
+  addObj(latin1(`2 0 obj\n<< /Type /Pages /Kids [${kidsStr}] /Count ${pageCount} >>\nendobj\n`));
+
+  // For each page, we add two objects: Page (Obj 3 + 2i) and Contents (Obj 4 + 2i)
+  const font1ObjNum = 3 + pageCount * 2;
+  const font2ObjNum = 4 + pageCount * 2;
+
+  for (let i = 0; i < pageCount; i++) {
+    const pageObjNum = 3 + i * 2;
+    const contentsObjNum = 4 + i * 2;
+    const streamBytes = pageStreams[i];
+
+    // Page object
+    addObj(latin1(
+      `${pageObjNum} 0 obj\n<< /Type /Page /Parent 2 0 R\n   /MediaBox [0 0 ${pageW} ${pageH}]\n   /Contents ${contentsObjNum} 0 R\n   /Resources << /Font << /F1 ${font1ObjNum} 0 R /F2 ${font2ObjNum} 0 R >> >>\n>>\nendobj\n`
+    ));
+
+    // Contents stream object
+    const streamHeader = latin1(`${contentsObjNum} 0 obj\n<< /Length ${streamBytes.length} >>\nstream\n`);
+    const streamFooter = latin1("\nendstream\nendobj\n");
+    addObj(concat(streamHeader, streamBytes, streamFooter));
+  }
+
+  // Add Fonts
+  addObj(latin1(`${font1ObjNum} 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n`));
+  addObj(latin1(`${font2ObjNum} 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>\nendobj\n`));
+
+  const xrefOff = currentOffset;
 
   const xref = latin1(
-    `xref\n0 7\n` +
+    `xref\n0 ${3 + pageCount * 2}\n` +
     `0000000000 65535 f \n` +
     offsets.map(o => `${String(o).padStart(10, "0")} 00000 n \n`).join("") +
-    `trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n${xrefOff}\n%%EOF\n`
+    `trailer\n<< /Size ${3 + pageCount * 2} /Root 1 0 R >>\nstartxref\n${xrefOff}\n%%EOF\n`
   );
 
-  return concat(hdr, obj1, obj2, obj3, obj4hdr, streamBytes, obj4ftr, obj5, obj6, xref);
+  return concat(hdr, ...objects, xref);
 }

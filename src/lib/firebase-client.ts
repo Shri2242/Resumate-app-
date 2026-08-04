@@ -1,5 +1,5 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
+import { getAuth, browserSessionPersistence, setPersistence } from 'firebase/auth';
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -19,6 +19,11 @@ if (isConfigured && typeof window !== "undefined") {
   try {
     app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
     auth = getAuth(app);
+    // Use sessionStorage instead of IndexedDB to avoid "Database is closing/hidden"
+    // errors from the browser's IndexedDB closing during hot-reload or popup flows.
+    setPersistence(auth, browserSessionPersistence).catch(() => {
+      // Silently ignore persistence errors — auth still works in-memory
+    });
   } catch (err) {
     console.error("Failed to initialize Firebase Client SDK:", err);
   }

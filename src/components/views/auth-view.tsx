@@ -34,7 +34,7 @@ import { Separator } from "@/components/ui/separator";
 import { useApp } from "@/lib/store";
 import { api, ApiError } from "@/lib/api-client";
 
-type TabKey = "signin" | "signup";
+type TabKey = "signin" | "signup" | "reset";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -166,12 +166,102 @@ function BrandPanel() {
   );
 }
 
+/* ---------- Forgot Password panel ---------- */
+function ForgotPasswordPanel({ onBack }: { onBack: () => void }) {
+  const [email, setEmail] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [sent, setSent] = useState(false);
+
+  async function handleSend(ev: React.FormEvent) {
+    ev.preventDefault();
+    if (!EMAIL_RE.test(email)) {
+      return;
+    }
+    setLoading(true);
+    try {
+      const { auth } = await import("@/lib/firebase-client");
+      if (!auth) throw new Error("Firebase Auth is not initialized.");
+      const { sendPasswordResetEmail } = await import("firebase/auth");
+      await sendPasswordResetEmail(auth, email);
+      setSent(true);
+    } catch (err: any) {
+      toast.error(err.message || "Failed to send reset email.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  if (sent) {
+    return (
+      <div className="space-y-4 text-center py-4">
+        <div className="flex justify-center">
+          <div className="flex size-14 items-center justify-center rounded-full bg-emerald-100">
+            <CheckCircle2 className="size-7 text-emerald-600" />
+          </div>
+        </div>
+        <div>
+          <p className="font-semibold">Check your inbox</p>
+          <p className="text-sm text-muted-foreground mt-1">
+            We sent a password reset link to <span className="font-medium text-foreground">{email}</span>.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onBack}
+          className="text-sm text-primary hover:underline font-medium"
+        >
+          ← Back to sign in
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={handleSend} className="space-y-4">
+      <div className="space-y-1">
+        <p className="text-sm text-muted-foreground">
+          Enter your email and we'll send you a link to reset your password.
+        </p>
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="reset-email">Email</Label>
+        <div className="relative">
+          <Mail className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            id="reset-email"
+            type="email"
+            autoComplete="email"
+            placeholder="you@example.com"
+            className="pl-9"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+        </div>
+      </div>
+      <Button type="submit" className="w-full" disabled={loading || !EMAIL_RE.test(email)}>
+        {loading && <Loader2 className="size-4 animate-spin" />}
+        {loading ? "Sending…" : "Send reset link"}
+      </Button>
+      <button
+        type="button"
+        onClick={onBack}
+        className="block w-full text-center text-sm text-muted-foreground hover:text-foreground"
+      >
+        ← Back to sign in
+      </button>
+    </form>
+  );
+}
+
 /* ---------- Sign In form ---------- */
 function SignInForm({
   onSwitch,
+  onForgotPassword,
   isFirebaseEnabled,
 }: {
   onSwitch: () => void;
+  onForgotPassword: () => void;
   isFirebaseEnabled: boolean;
 }) {
   const { setAuthed, setView } = useApp();
@@ -298,16 +388,27 @@ function SignInForm({
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
           <Label htmlFor="signin-password">Password</Label>
-          {isFirebaseEnabled && (
-            <button
-              type="button"
-              onClick={handleSendEmailLink}
-              disabled={sendLinkLoading}
-              className="text-xs text-primary hover:underline"
-            >
-              {sendLinkLoading ? "Sending link…" : "Sign in passwordless via email"}
-            </button>
-          )}
+          <div className="flex items-center gap-3">
+            {isFirebaseEnabled && (
+              <button
+                type="button"
+                onClick={handleSendEmailLink}
+                disabled={sendLinkLoading}
+                className="text-xs text-muted-foreground hover:text-primary hover:underline"
+              >
+                {sendLinkLoading ? "Sending link…" : "Passwordless link"}
+              </button>
+            )}
+            {isFirebaseEnabled && (
+              <button
+                type="button"
+                onClick={onForgotPassword}
+                className="text-xs text-primary hover:underline font-medium"
+              >
+                Forgot password?
+              </button>
+            )}
+          </div>
         </div>
         <div className="relative">
           <Lock className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -561,6 +662,7 @@ function SignUpForm({
 export function AuthView() {
   const { setAuthed, setView } = useApp();
   const [tab, setTab] = useState<TabKey>("signin");
+  const [showReset, setShowReset] = useState(false);
   const [isFirebaseEnabled, setIsFirebaseEnabled] = useState(false);
 
   React.useEffect(() => {
@@ -679,16 +781,21 @@ export function AuthView() {
         <Card className="w-full max-w-md shadow-sm">
           <CardHeader className="gap-1.5">
             <CardTitle className="text-2xl">
-              {tab === "signin" ? "Welcome back" : "Create your account"}
+              {showReset ? "Reset password" : tab === "signin" ? "Welcome back" : "Create your account"}
             </CardTitle>
             <CardDescription>
-              {tab === "signin"
+              {showReset
+                ? "We'll send a reset link to your inbox."
+                : tab === "signin"
                 ? "Sign in to continue building your tailored resumes."
                 : "Start tailoring smarter resumes in just a minute."}
             </CardDescription>
           </CardHeader>
 
           <CardContent>
+            {showReset ? (
+              <ForgotPasswordPanel onBack={() => setShowReset(false)} />
+            ) : (
             <Tabs
               value={tab}
               onValueChange={(v) => setTab(v as TabKey)}
@@ -704,14 +811,15 @@ export function AuthView() {
               </TabsList>
 
               <TabsContent value="signin" className="pt-6">
-                <SignInForm onSwitch={() => setTab("signup")} isFirebaseEnabled={isFirebaseEnabled} />
+                <SignInForm onSwitch={() => setTab("signup")} onForgotPassword={() => setShowReset(true)} isFirebaseEnabled={isFirebaseEnabled} />
               </TabsContent>
               <TabsContent value="signup" className="pt-6">
                 <SignUpForm onSwitch={() => setTab("signin")} isFirebaseEnabled={isFirebaseEnabled} />
               </TabsContent>
             </Tabs>
+            )}
 
-            {isFirebaseEnabled && (
+            {!showReset && isFirebaseEnabled && (
               <>
                 <div className="relative my-4 flex items-center justify-center">
                   <div className="absolute inset-0 flex items-center">
@@ -744,17 +852,20 @@ export function AuthView() {
               </>
             )}
 
-            <Separator className="my-6" />
-
-            <div className="flex items-start gap-2 text-center">
-              <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                By continuing you agree to our{" "}
-                <span className="font-medium text-foreground">Terms</span> &{" "}
-                <span className="font-medium text-foreground">Privacy Policy</span>.
-                Your resume data is encrypted and never shared.
-              </p>
-            </div>
+            {!showReset && (
+              <>
+                <Separator className="my-6" />
+                <div className="flex items-start gap-2 text-center">
+                  <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    By continuing you agree to our{" "}
+                    <span className="font-medium text-foreground">Terms</span> &{" "}
+                    <span className="font-medium text-foreground">Privacy Policy</span>.
+                    Your resume data is encrypted and never shared.
+                  </p>
+                </div>
+              </>
+            )}
           </CardContent>
         </Card>
 

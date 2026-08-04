@@ -79,6 +79,37 @@ export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
       onUpdateContent({ ...content, experiences: newExps });
     };
 
+    const handleProjectEdit = (projIdx: number, field: "title" | "description", val: string) => {
+      if (!onUpdateContent) return;
+      const newProjs = [...(content.projects || [])];
+      newProjs[projIdx] = { ...newProjs[projIdx], [field]: val };
+      onUpdateContent({ ...content, projects: newProjs });
+    };
+
+    const handleDeleteProject = (projIdx: number) => {
+      if (!onUpdateContent) return;
+      const newProjs = (content.projects || []).filter((_, i) => i !== projIdx);
+      onUpdateContent({ ...content, projects: newProjs });
+      playUiSound("reject");
+      toast.success("Project removed");
+    };
+
+    const handleDeleteExperience = (expIdx: number) => {
+      if (!onUpdateContent) return;
+      const newExps = (content.experiences || []).filter((_, i) => i !== expIdx);
+      onUpdateContent({ ...content, experiences: newExps });
+      playUiSound("reject");
+      toast.success("Experience removed");
+    };
+
+    const handleDeleteEducation = (eduIdx: number) => {
+      if (!onUpdateContent) return;
+      const newEdus = (content.education || []).filter((_, i) => i !== eduIdx);
+      onUpdateContent({ ...content, education: newEdus });
+      playUiSound("reject");
+      toast.success("Education removed");
+    };
+
     const editProps = (onBlurHandler: (val: string) => void) =>
       editable
         ? {
@@ -305,12 +336,26 @@ export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
                 PROJECTS
               </h2>
               {content.projects.map((pr, idx) => (
-                <div key={idx} style={{ marginBottom: 8 }}>
+                <div key={idx} style={{ marginBottom: 8 }} className="group/project relative">
+                  {editable && (
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteProject(idx)}
+                      className="opacity-0 group-hover/project:opacity-100 absolute -left-6 top-0.5 text-rose-500 hover:text-rose-700 font-bold transition-all cursor-pointer select-none print:hidden text-xs"
+                      title="Delete project"
+                    >
+                      ✕
+                    </button>
+                  )}
                   <div style={{ display: "flex", justifyContent: "space-between" }}>
-                    <strong>{pr.title}</strong> {pr.technologies?.length > 0 && <em>({pr.technologies.join(", ")})</em>}
+                    <strong {...editProps((v) => handleProjectEdit(idx, "title", v))}>{pr.title}</strong> {pr.technologies?.length > 0 && <em>({pr.technologies.join(", ")})</em>}
                     <span style={{ fontSize: 12, color: "#334155" }}>{[pr.startDate, pr.endDate].filter(Boolean).join(" - ")}</span>
                   </div>
-                  {pr.description && <div style={{ fontSize: 12, color: "#334155", marginTop: 2 }}>{pr.description}</div>}
+                  {pr.description && (
+                    <div style={{ fontSize: 12, color: "#334155", marginTop: 2 }} {...editProps((v) => handleProjectEdit(idx, "description", v))}>
+                      {pr.description}
+                    </div>
+                  )}
                 </div>
               ))}
             </section>
@@ -577,8 +622,14 @@ export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
                 </h2>
                 {content.projects.map((pr, idx) => (
                   <div key={idx} style={{ marginBottom: 10 }}>
-                    <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a" }}>{pr.title}</div>
-                    {pr.description && <div style={{ fontSize: 11.5, color: "#475569", marginTop: 2 }}>{pr.description}</div>}
+                    <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a" }} {...editProps((v) => handleProjectEdit(idx, "title", v))}>
+                      {pr.title}
+                    </div>
+                    {pr.description && (
+                      <div style={{ fontSize: 11.5, color: "#475569", marginTop: 2 }} {...editProps((v) => handleProjectEdit(idx, "description", v))}>
+                        {pr.description}
+                      </div>
+                    )}
                   </div>
                 ))}
               </section>

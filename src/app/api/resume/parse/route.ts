@@ -3,34 +3,58 @@ import { db } from "@/lib/db";
 import { withAuth } from "@/lib/auth";
 import { parseResume } from "@/lib/ai/orchestrator";
 import { ensureProfile } from "@/lib/profile";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { rateLimitError } from "@/lib/api-error";
+import { parseBody, ResumeParsSchema } from "@/lib/validation";
 import { EMPTY_PERSONAL_INFO, EMPTY_SKILLS } from "@/types";
 import type { PersonalInfo, Skills } from "@/types";
+
+import { isSupabaseConfigured, uploadFile } from "@/lib/supabase";
+
+// Rate limit: 10 uploads per user per hour.
+const RATE_LIMIT = { windowMs: 60 * 60 * 1000, max: 10 };
 
 // POST: accepts { fileName, fileType, fileData (base64) }
 // Stores the file, extracts text, runs AI parser, and writes parsed structured
 // data into the profile (merge: overwrites sections that were parsed with high/medium
 // confidence; leaves empty sections untouched).
 export const POST = withAuth(async (user, req) => {
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  const { allowed, resetAt } = checkRateLimit(`parse:${user.id}`, RATE_LIMIT);
+  if (!allowed) return rateLimitError(resetAt);
+
+  const bodyParsed = await parseBody(req, ResumeParsSchema);
+  if (!bodyParsed.ok) {
+    return NextResponse.json({ error: bodyParsed.error }, { status: bodyParsed.status });
   }
-  const { fileName, fileType, fileData } = body as {
-    fileName?: string;
-    fileType?: string;
-    fileData?: string;
-  };
-  if (!fileName || !fileData) {
-    return NextResponse.json({ error: "Missing file" }, { status: 400 });
-  }
+  const { fileName, fileType, fileData } = bodyParsed.data;
+
   const sizeBytes = Math.ceil((fileData.length * 3) / 4);
   if (sizeBytes > 5 * 1024 * 1024) {
     return NextResponse.json(
       { error: "File exceeds 5 MB limit" },
       { status: 413 }
     );
+  }
+
+  const buf = Buffer.from(fileData, "base64");
+  let dbFileData = fileData; // Fallback to base64 string
+
+  // If Supabase Storage is configured, upload the file and store metadata + storage path/URL
+  if (isSupabaseConfigured) {
+    try {
+      const mime = fileType || "application/octet-stream";
+      const uploadResult = await uploadFile(user.id, fileName, buf, mime);
+      if (uploadResult) {
+        // Store JSON string containing URL and Path instead of raw binary string
+        dbFileData = JSON.stringify({
+          storage: "supabase",
+          path: uploadResult.path,
+          url: uploadResult.url,
+        });
+      }
+    } catch (uploadError) {
+      console.error("[parse] Supabase upload failed, falling back to base64 db storage:", uploadError);
+    }
   }
 
   // Store the uploaded file
@@ -40,7 +64,7 @@ export const POST = withAuth(async (user, req) => {
       fileName,
       fileType: fileType ?? "application/octet-stream",
       fileSize: sizeBytes,
-      fileData,
+      fileData: dbFileData,
     },
   });
 
@@ -85,7 +109,7 @@ export const POST = withAuth(async (user, req) => {
       text = buf.toString("utf8");
     }
 
-    console.log(`[parse] File: ${fileName}, type: ${fileType}, magic: PDF=${isPdfMagic} ZIP=${isZipMagic}, extracted ${text.length} chars`);
+    console.info(`[parse] File: ${fileName}, type: ${fileType}, magic: PDF=${isPdfMagic} ZIP=${isZipMagic}, extracted ${text.length} chars`);
   } catch (e) {
     console.error(`[parse] Text extraction failed for ${fileName} (${fileType}):`, e instanceof Error ? e.message : e);
     return NextResponse.json(
@@ -143,93 +167,95 @@ export const POST = withAuth(async (user, req) => {
     tools: mergeUnique(existingSkills.tools, parsed.skills.tools),
   };
 
-  await db.profile.update({
-    where: { userId: user.id },
-    data: {
-      personalInfo: JSON.stringify(personalInfo),
-      summary: parsed.summary || profile.summary,
-      skills: JSON.stringify(skills),
-      confidence: JSON.stringify(parsed.confidence ?? {}),
-    },
-  });
+  await db.$transaction(async (tx) => {
+    await tx.profile.update({
+      where: { userId: user.id },
+      data: {
+        personalInfo: JSON.stringify(personalInfo),
+        summary: parsed.summary || profile.summary,
+        skills: JSON.stringify(skills),
+        confidence: JSON.stringify(parsed.confidence ?? {}),
+      },
+    });
 
-  // Replace experiences/education/projects/certs/awards if parsed
-  if (parsed.experiences?.length) {
-    await db.experience.deleteMany({ where: { profileId: profile.id } });
-    await db.experience.createMany({
-      data: parsed.experiences.map((e, i) => ({
-        profileId: profile.id,
-        title: e.title,
-        company: e.company,
-        location: e.location ?? "",
-        startDate: e.startDate ?? "",
-        endDate: e.endDate ?? "",
-        current: e.current ?? false,
-        bulletPoints: JSON.stringify(e.bulletPoints ?? []),
-        sortOrder: i,
-      })),
-    });
-  }
-  if (parsed.education?.length) {
-    await db.education.deleteMany({ where: { profileId: profile.id } });
-    await db.education.createMany({
-      data: parsed.education.map((e, i) => ({
-        profileId: profile.id,
-        degree: e.degree,
-        institution: e.institution,
-        location: e.location ?? "",
-        graduationDate: e.graduationDate ?? "",
-        gpa: e.gpa ?? "",
-        sortOrder: i,
-      })),
-    });
-  }
-  if (parsed.projects?.length) {
-    await db.project.deleteMany({ where: { profileId: profile.id } });
-    await db.project.createMany({
-      data: parsed.projects.map((p, i) => ({
-        profileId: profile.id,
-        title: p.title,
-        description: p.description ?? "",
-        technologies: JSON.stringify(p.technologies ?? []),
-        url: p.url ?? "",
-        startDate: p.startDate ?? "",
-        endDate: p.endDate ?? "",
-        sortOrder: i,
-      })),
-    });
-  }
-  if (parsed.certifications?.length) {
-    await db.certification.deleteMany({ where: { profileId: profile.id } });
-    await db.certification.createMany({
-      data: parsed.certifications.map((c, i) => ({
-        profileId: profile.id,
-        name: c.name,
-        issuer: c.issuer ?? "",
-        issueDate: c.issueDate ?? "",
-        credentialId: c.credentialId ?? "",
-        sortOrder: i,
-      })),
-    });
-  }
-  if (parsed.awards?.length) {
-    await db.award.deleteMany({ where: { profileId: profile.id } });
-    await db.award.createMany({
-      data: parsed.awards.map((a, i) => ({
-        profileId: profile.id,
-        title: a.title,
-        issuer: a.issuer ?? "",
-        date: a.date ?? "",
-        description: a.description ?? "",
-        sortOrder: i,
-      })),
-    });
-  }
+    // Replace experiences/education/projects/certs/awards if parsed
+    if (parsed.experiences?.length) {
+      await tx.experience.deleteMany({ where: { profileId: profile.id } });
+      await tx.experience.createMany({
+        data: parsed.experiences.map((e, i) => ({
+          profileId: profile.id,
+          title: e.title,
+          company: e.company,
+          location: e.location ?? "",
+          startDate: e.startDate ?? "",
+          endDate: e.endDate ?? "",
+          current: e.current ?? false,
+          bulletPoints: JSON.stringify(e.bulletPoints ?? []),
+          sortOrder: i,
+        })),
+      });
+    }
+    if (parsed.education?.length) {
+      await tx.education.deleteMany({ where: { profileId: profile.id } });
+      await tx.education.createMany({
+        data: parsed.education.map((e, i) => ({
+          profileId: profile.id,
+          degree: e.degree,
+          institution: e.institution,
+          location: e.location ?? "",
+          graduationDate: e.graduationDate ?? "",
+          gpa: e.gpa ?? "",
+          sortOrder: i,
+        })),
+      });
+    }
+    if (parsed.projects?.length) {
+      await tx.project.deleteMany({ where: { profileId: profile.id } });
+      await tx.project.createMany({
+        data: parsed.projects.map((p, i) => ({
+          profileId: profile.id,
+          title: p.title,
+          description: p.description ?? "",
+          technologies: JSON.stringify(p.technologies ?? []),
+          url: p.url ?? "",
+          startDate: p.startDate ?? "",
+          endDate: p.endDate ?? "",
+          sortOrder: i,
+        })),
+      });
+    }
+    if (parsed.certifications?.length) {
+      await tx.certification.deleteMany({ where: { profileId: profile.id } });
+      await tx.certification.createMany({
+        data: parsed.certifications.map((c, i) => ({
+          profileId: profile.id,
+          name: c.name,
+          issuer: c.issuer ?? "",
+          issueDate: c.issueDate ?? "",
+          credentialId: c.credentialId ?? "",
+          sortOrder: i,
+        })),
+      });
+    }
+    if (parsed.awards?.length) {
+      await tx.award.deleteMany({ where: { profileId: profile.id } });
+      await tx.award.createMany({
+        data: parsed.awards.map((a, i) => ({
+          profileId: profile.id,
+          title: a.title,
+          issuer: a.issuer ?? "",
+          date: a.date ?? "",
+          description: a.description ?? "",
+          sortOrder: i,
+        })),
+      });
+    }
 
-  // Mark onboarding progress
-  await db.user.update({
-    where: { id: user.id },
-    data: { onboardingStep: Math.max(user.onboardingStep, 2) },
+    // Mark onboarding progress
+    await tx.user.update({
+      where: { id: user.id },
+      data: { onboardingStep: Math.max(user.onboardingStep, 2) },
+    });
   });
 
   return NextResponse.json({

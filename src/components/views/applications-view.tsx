@@ -5,6 +5,8 @@ import {
   Briefcase,
   Calendar,
   Download,
+  LayoutGrid,
+  List,
   Loader2,
   Save,
   Search,
@@ -211,6 +213,7 @@ export function ApplicationsView() {
 
   const [items, setItems] = useState<Application[]>([]);
   const [loading, setLoading] = useState(true);
+  const [viewMode, setViewMode] = useState<"table" | "board">("table");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<ApplicationStatus | "all">(
     "all"
@@ -438,9 +441,33 @@ export function ApplicationsView() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 p-8 text-muted-foreground">
-        <Loader2 className="size-8 animate-spin text-primary" />
-        <p className="text-sm">Loading applications…</p>
+      <div className="mx-auto max-w-7xl px-4 py-6">
+        <div className="mb-6">
+          <div className="h-8 w-48 bg-muted animate-pulse rounded mb-2" />
+          <div className="h-4 w-32 bg-muted animate-pulse rounded" />
+        </div>
+        <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {[0,1,2,3,4].map(i => (
+            <div key={i} className="rounded-xl border bg-card p-4">
+              <div className="h-4 w-16 bg-muted animate-pulse rounded mb-2" />
+              <div className="h-7 w-10 bg-muted animate-pulse rounded" />
+            </div>
+          ))}
+        </div>
+        <div className="rounded-xl border bg-card overflow-hidden">
+          <div className="grid grid-cols-6 gap-4 px-4 py-3 border-b bg-muted/30">
+            {["Date","Job Title","Company","Match","Status","Actions"].map(h => (
+              <div key={h} className="h-4 w-full bg-muted animate-pulse rounded" />
+            ))}
+          </div>
+          {[0,1,2,3,4].map(i => (
+            <div key={i} className="grid grid-cols-6 gap-4 px-4 py-4 border-b last:border-0">
+              {[1,1,1,1,1,1].map((_, j) => (
+                <div key={j} className="h-4 bg-muted animate-pulse rounded" style={{ opacity: 1 - j * 0.1 }} />
+              ))}
+            </div>
+          ))}
+        </div>
       </div>
     );
   }
@@ -478,21 +505,41 @@ export function ApplicationsView() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-6">
       {/* Header */}
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Applications</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {filtered.length} of {items.length} applications shown
-          </p>
+        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">Applications</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {filtered.length} of {items.length} applications shown
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="flex items-center rounded-md border bg-muted/30 p-1">
+              <button
+                onClick={() => setViewMode("table")}
+                className={`flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                  viewMode === "table" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <List className="size-3.5" /> Table
+              </button>
+              <button
+                onClick={() => setViewMode("board")}
+                className={`flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                  viewMode === "board" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <LayoutGrid className="size-3.5" /> Board
+              </button>
+            </div>
+            <Button
+              variant="outline"
+              onClick={handleExportCsv}
+              disabled={filtered.length === 0}
+            >
+              <Download className="size-4" /> Export CSV
+            </Button>
+          </div>
         </div>
-        <Button
-          variant="outline"
-          onClick={handleExportCsv}
-          disabled={filtered.length === 0}
-        >
-          <Download className="size-4" /> Export CSV
-        </Button>
-      </div>
 
       {/* KPI row */}
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -569,7 +616,9 @@ export function ApplicationsView() {
         </div>
       </div>
 
-      {filtered.length === 0 ? (
+      {viewMode === "board" ? (
+        <KanbanBoard items={filtered} onStatusChange={handleStatusChange} onOpenNotes={openNotes} />
+      ) : filtered.length === 0 ? (
         <Card className="border-dashed">
           <CardContent className="py-10 text-center text-sm text-muted-foreground">
             No applications match your filters.
@@ -961,5 +1010,138 @@ function KpiCard({
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Kanban Board                                                        */
+/* ------------------------------------------------------------------ */
+
+const KANBAN_COLS: { status: ApplicationStatus; label: string; color: string; dot: string }[] = [
+  { status: "processed",   label: "Processed",   color: "border-slate-300 dark:border-slate-700",  dot: "bg-slate-400" },
+  { status: "exported",    label: "Exported",    color: "border-blue-300 dark:border-blue-700",    dot: "bg-blue-500" },
+  { status: "applied",     label: "Applied",     color: "border-cyan-300 dark:border-cyan-700",    dot: "bg-cyan-500" },
+  { status: "interviewing",label: "Interviewing",color: "border-amber-300 dark:border-amber-700",  dot: "bg-amber-500" },
+  { status: "offer",       label: "Offer",       color: "border-green-300 dark:border-green-700",  dot: "bg-green-500" },
+  { status: "rejected",    label: "Rejected",    color: "border-red-300 dark:border-red-700",      dot: "bg-red-400" },
+];
+
+function KanbanBoard({
+  items,
+  onStatusChange,
+  onOpenNotes,
+}: {
+  items: Application[];
+  onStatusChange: (app: Application, next: ApplicationStatus) => Promise<void>;
+  onOpenNotes: (app: Application) => void;
+}) {
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overCol, setOverCol] = useState<ApplicationStatus | null>(null);
+
+  function handleDragStart(e: React.DragEvent, id: string) {
+    setDragId(id);
+    e.dataTransfer.effectAllowed = "move";
+  }
+
+  function handleDragOver(e: React.DragEvent, col: ApplicationStatus) {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    setOverCol(col);
+  }
+
+  function handleDrop(e: React.DragEvent, col: ApplicationStatus) {
+    e.preventDefault();
+    setOverCol(null);
+    if (!dragId) return;
+    const app = items.find(a => a.id === dragId);
+    if (app && app.status !== col) {
+      onStatusChange(app, col);
+    }
+    setDragId(null);
+  }
+
+  function handleDragEnd() {
+    setDragId(null);
+    setOverCol(null);
+  }
+
+  return (
+    <div className="overflow-x-auto pb-4">
+      <div className="flex gap-3 min-w-max">
+        {KANBAN_COLS.map(col => {
+          const colItems = items.filter(a => a.status === col.status);
+          const isOver = overCol === col.status;
+          return (
+            <div
+              key={col.status}
+              onDragOver={e => handleDragOver(e, col.status)}
+              onDrop={e => handleDrop(e, col.status)}
+              onDragLeave={() => setOverCol(null)}
+              className={`flex w-64 flex-col rounded-xl border-2 bg-muted/30 transition-colors ${
+                isOver ? "border-primary/60 bg-primary/5" : col.color
+              }`}
+            >
+              {/* Column header */}
+              <div className="flex items-center justify-between px-3 py-2.5 border-b border-inherit">
+                <div className="flex items-center gap-2">
+                  <span className={`size-2 rounded-full ${col.dot}`} />
+                  <span className="text-xs font-semibold uppercase tracking-wide">{col.label}</span>
+                </div>
+                <span className="text-xs font-medium text-muted-foreground tabular-nums">{colItems.length}</span>
+              </div>
+
+              {/* Cards */}
+              <div className="flex flex-col gap-2 p-2 min-h-[200px]">
+                {colItems.length === 0 && !isOver && (
+                  <div className="flex flex-1 flex-col items-center justify-center py-8 text-xs text-muted-foreground/60 border border-dashed rounded-lg border-muted-foreground/20">
+                    Drop here
+                  </div>
+                )}
+                {colItems.map(app => {
+                  const score = Math.round(app.matchScore || 0);
+                  const scoreColor =
+                    score >= 70 ? "text-emerald-600 bg-emerald-50 dark:bg-emerald-500/10"
+                    : score >= 40 ? "text-amber-600 bg-amber-50 dark:bg-amber-500/10"
+                    : "text-red-600 bg-red-50 dark:bg-red-500/10";
+
+                  return (
+                    <div
+                      key={app.id}
+                      draggable
+                      onDragStart={e => handleDragStart(e, app.id)}
+                      onDragEnd={handleDragEnd}
+                      className={`group cursor-grab rounded-lg border bg-background p-3 shadow-sm transition-all active:cursor-grabbing hover:shadow-md hover:border-primary/30 ${
+                        dragId === app.id ? "opacity-40 scale-95" : ""
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2 mb-1.5">
+                        <p className="text-xs font-semibold leading-snug line-clamp-2 flex-1">
+                          {app.jobTitle || "Untitled role"}
+                        </p>
+                        <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold ${scoreColor}`}>
+                          {score}%
+                        </span>
+                      </div>
+                      {app.company && (
+                        <p className="text-[11px] text-muted-foreground truncate">{app.company}</p>
+                      )}
+                      {app.deadline && (
+                        <DeadlineBadge deadline={app.deadline} />
+                      )}
+                      <button
+                        onClick={() => onOpenNotes(app)}
+                        className="mt-2 text-[10px] text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity"
+                      >
+                        📝 Notes
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }

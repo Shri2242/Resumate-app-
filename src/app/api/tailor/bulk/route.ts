@@ -3,37 +3,40 @@ import { db } from "@/lib/db";
 import { withAuth } from "@/lib/auth";
 import { getProfileForUser, ensureSettings } from "@/lib/profile";
 import { tailorResume } from "@/lib/ai/orchestrator";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { rateLimitError } from "@/lib/api-error";
+import { parseBody, BulkTailorSchema } from "@/lib/validation";
 import type { JobData, MatchAnalysis } from "@/types";
 
+// How many jobs to tailor in parallel. Balances throughput vs AI quota usage.
+const CONCURRENCY = 3;
+
+// Rate limit: 10 bulk operations per user per hour.
+const RATE_LIMIT = { windowMs: 60 * 60 * 1000, max: 10 };
+
+type BulkResult = {
+  jobAnalysisId: string;
+  jobTitle: string;
+  company: string;
+  success: boolean;
+  error?: string;
+  versionId?: string;
+  matchScore: number;
+};
+
 // POST: { jobAnalysisIds: string[] }
-// Generates tailored resumes for multiple job analyses in a single batch.
-// Processes each job sequentially, captures per-job success/failure, and
-// returns a structured results array (never short-circuits on a single error).
-// Capped at 10 jobs per request to bound AI cost + request duration.
+// Generates tailored resumes for multiple job analyses in parallel batches.
+// Each job is processed independently; failures are captured per-job without
+// short-circuiting the rest. Capped at 10 jobs per request.
 export const POST = withAuth(async (user, req) => {
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  const { allowed, resetAt } = checkRateLimit(`bulk-tailor:${user.id}`, RATE_LIMIT);
+  if (!allowed) return rateLimitError(resetAt);
+
+  const parsed = await parseBody(req, BulkTailorSchema);
+  if (!parsed.ok) {
+    return NextResponse.json({ error: parsed.error }, { status: parsed.status });
   }
-  const { jobAnalysisIds } = body as { jobAnalysisIds?: string[] };
-  if (
-    !jobAnalysisIds ||
-    !Array.isArray(jobAnalysisIds) ||
-    jobAnalysisIds.length === 0
-  ) {
-    return NextResponse.json(
-      { error: "jobAnalysisIds required" },
-      { status: 400 }
-    );
-  }
-  if (jobAnalysisIds.length > 10) {
-    return NextResponse.json(
-      { error: "Maximum 10 jobs per bulk operation" },
-      { status: 400 }
-    );
-  }
+  const { jobAnalysisIds } = parsed.data;
 
   const profile = await getProfileForUser(user.id);
   if (!profile) {
@@ -43,43 +46,23 @@ export const POST = withAuth(async (user, req) => {
     );
   }
   const settings = await ensureSettings(user.id);
+  const aggressiveness = settings.aiAggressiveness as "conservative" | "balanced" | "aggressive";
 
-  const results: Array<{
-    jobAnalysisId: string;
-    jobTitle: string;
-    company: string;
-    success: boolean;
-    error?: string;
-    versionId?: string;
-    matchScore: number;
-  }> = [];
-
-  for (const jobAnalysisId of jobAnalysisIds) {
+  /**
+   * Process a single job analysis — returns a BulkResult regardless of success/failure.
+   * Never throws; captures errors into the result object.
+   */
+  async function processJob(jobAnalysisId: string): Promise<BulkResult> {
     const jobAnalysis = await db.jobAnalysis.findFirst({
       where: { id: jobAnalysisId, userId: user.id },
     });
     if (!jobAnalysis) {
-      results.push({
-        jobAnalysisId,
-        jobTitle: "",
-        company: "",
-        success: false,
-        error: "Not found",
-        matchScore: 0,
-      });
-      continue;
+      return { jobAnalysisId, jobTitle: "", company: "", success: false, error: "Not found", matchScore: 0 };
     }
     try {
       const job = JSON.parse(jobAnalysis.jobData || "{}") as JobData;
-      const analysis = JSON.parse(
-        jobAnalysis.matchAnalysis || "{}"
-      ) as MatchAnalysis;
-      const result = await tailorResume(
-        profile,
-        job,
-        analysis,
-        settings.aiAggressiveness as "conservative" | "balanced" | "aggressive"
-      );
+      const analysis = JSON.parse(jobAnalysis.matchAnalysis || "{}") as MatchAnalysis;
+      const result = await tailorResume(profile as any, job, analysis, aggressiveness);
       const version = await db.resumeVersion.create({
         data: {
           userId: user.id,
@@ -92,23 +75,47 @@ export const POST = withAuth(async (user, req) => {
           company: jobAnalysis.company,
         },
       });
-      results.push({
+      return {
         jobAnalysisId,
         jobTitle: jobAnalysis.jobTitle,
         company: jobAnalysis.company,
         success: true,
         versionId: version.id,
         matchScore: jobAnalysis.matchScore,
-      });
-    } catch {
-      results.push({
+      };
+    } catch (e) {
+      console.error(`[tailor/bulk] Failed for job ${jobAnalysisId}:`, e);
+      return {
         jobAnalysisId,
         jobTitle: jobAnalysis.jobTitle,
         company: jobAnalysis.company,
         success: false,
         error: "Tailoring failed",
         matchScore: jobAnalysis.matchScore,
-      });
+      };
+    }
+  }
+
+  // Process in concurrent batches of CONCURRENCY instead of sequentially.
+  // With CONCURRENCY=3 and 10 jobs, worst case is ceil(10/3)=4 batches.
+  const results: BulkResult[] = [];
+  for (let i = 0; i < jobAnalysisIds.length; i += CONCURRENCY) {
+    const batch = jobAnalysisIds.slice(i, i + CONCURRENCY);
+    const settled = await Promise.allSettled(batch.map(processJob));
+    for (const outcome of settled) {
+      if (outcome.status === "fulfilled") {
+        results.push(outcome.value);
+      } else {
+        // processJob should never reject, but handle defensively
+        results.push({
+          jobAnalysisId: batch[settled.indexOf(outcome)],
+          jobTitle: "",
+          company: "",
+          success: false,
+          error: "Unexpected error",
+          matchScore: 0,
+        });
+      }
     }
   }
 

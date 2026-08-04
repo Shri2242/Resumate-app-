@@ -3,37 +3,26 @@ import { db } from "@/lib/db";
 import { withAuth } from "@/lib/auth";
 import { getProfileForUser } from "@/lib/profile";
 import { extractJob, analyzeMatch } from "@/lib/ai/orchestrator";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { rateLimitError, internalError } from "@/lib/api-error";
+import { parseBody, AnalysisMatchSchema } from "@/lib/validation";
 import type { JobData } from "@/types";
+
+// Rate limit: 20 analyses per user per hour (AI calls are expensive).
+const RATE_LIMIT = { windowMs: 60 * 60 * 1000, max: 20 };
 
 // POST: { description, jobTitle?, company?, location?, url? }
 // Extracts structured job data, runs ATS match against the user's profile,
 // creates a JobAnalysis record, and also creates an Application record.
 export const POST = withAuth(async (user, req) => {
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  const { allowed, resetAt } = checkRateLimit(`analysis:${user.id}`, RATE_LIMIT);
+  if (!allowed) return rateLimitError(resetAt);
+
+  const parsed = await parseBody(req, AnalysisMatchSchema);
+  if (!parsed.ok) {
+    return NextResponse.json({ error: parsed.error }, { status: parsed.status });
   }
-  const {
-    description,
-    jobTitle,
-    company,
-    location,
-    url,
-  } = body as {
-    description?: string;
-    jobTitle?: string;
-    company?: string;
-    location?: string;
-    url?: string;
-  };
-  if (!description || description.trim().length < 20) {
-    return NextResponse.json(
-      { error: "Please paste a longer job description." },
-      { status: 400 }
-    );
-  }
+  const { description, jobTitle, company, location, url } = parsed.data;
 
   const profile = await getProfileForUser(user.id);
   if (!profile) {
@@ -48,6 +37,7 @@ export const POST = withAuth(async (user, req) => {
   try {
     job = await extractJob(description, { jobTitle, company, location, url });
   } catch (e) {
+    console.error("[analysis/match] extractJob failed:", e);
     return NextResponse.json(
       { error: "Failed to analyze this job description. Please try again." },
       { status: 502 }
@@ -59,6 +49,7 @@ export const POST = withAuth(async (user, req) => {
   try {
     analysis = await analyzeMatch(profile, job);
   } catch (e) {
+    console.error("[analysis/match] analyzeMatch failed:", e);
     return NextResponse.json(
       { error: "Failed to compute ATS match. Please try again." },
       { status: 502 }

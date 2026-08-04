@@ -18,6 +18,12 @@ export async function POST(req: Request) {
 
   try {
     // 1. Verify the ID token via Admin SDK
+    if (!adminAuth) {
+      return NextResponse.json(
+        { error: "Firebase Authentication is not configured on the server." },
+        { status: 501 }
+      );
+    }
     const decodedToken = await adminAuth.verifyIdToken(idToken);
     const { uid, email, name: fbName, picture } = decodedToken;
 
@@ -25,15 +31,12 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Email is missing from the ID token" }, { status: 400 });
     }
 
-    // 2. Upsert DB User keyed by email
-    let user = await db.user.findUnique({
-      where: { email },
-    });
-
     const displayName = nameInput || fbName || email.split("@")[0] || "User";
 
+    // 2. Upsert DB User keyed by email
+    let user = await db.user.findUnique({ where: { email } });
+
     if (!user) {
-      // Create user if missing
       user = await db.user.create({
         data: {
           email,
@@ -46,23 +49,13 @@ export async function POST(req: Request) {
         },
       });
     } else {
-      // Update existing user with firebaseUid if not set
       const updateData: { firebaseUid?: string; avatarUrl?: string; name?: string } = {};
-      if (!user.firebaseUid) {
-        updateData.firebaseUid = uid;
-      }
-      if (!user.avatarUrl && picture) {
-        updateData.avatarUrl = picture;
-      }
-      if (!user.name && displayName) {
-        updateData.name = displayName;
-      }
+      if (!user.firebaseUid) updateData.firebaseUid = uid;
+      if (!user.avatarUrl && picture) updateData.avatarUrl = picture;
+      if (!user.name && displayName) updateData.name = displayName;
 
       if (Object.keys(updateData).length > 0) {
-        user = await db.user.update({
-          where: { id: user.id },
-          data: updateData,
-        });
+        user = await db.user.update({ where: { id: user.id }, data: updateData });
       }
     }
 

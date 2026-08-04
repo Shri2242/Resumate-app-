@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { withAuth } from "@/lib/auth";
+import { sanitizeFileName } from "@/lib/utils/file-name";
 import {
   Document,
   Packer,
@@ -80,9 +81,6 @@ export const POST = withAuth(async (user, req) => {
   });
 });
 
-function sanitizeFileName(name: string): string {
-  return name.replace(/[^a-zA-Z0-9_\-\. ]/g, "_").replace(/\s+/g, "_");
-}
 
 function buildDocx(t: TailoredContent, templateId: string) {
   const p = t.personalInfo;

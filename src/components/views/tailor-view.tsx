@@ -254,6 +254,18 @@ export function TailorView() {
     }
   }, [activeJobId]);
 
+  // Reset all tailoring/job data state synchronously when activeJobId changes
+  useEffect(() => {
+    setJob(null);
+    setTailored(null);
+    setChanges([]);
+    setChangeSummary("");
+    setVersionId(null);
+    setRejected(new Set());
+    setConfirmedSkills(new Set());
+    setUnconfirmedSkills([]);
+  }, [activeJobId]);
+
   useEffect(() => {
     loadJobAndDefaults();
   }, [loadJobAndDefaults]);
@@ -348,30 +360,80 @@ export function TailorView() {
 
   const toggleConfirmSkill = (skill: string) => {
     playUiSound("accept");
+    const isAdding = !confirmedSkills.has(skill);
+
+    // 1. Update local confirmedSkills state
     setConfirmedSkills((prev) => {
       const next = new Set(prev);
-      const isAdding = !next.has(skill);
-      if (isAdding) {
-        next.add(skill);
-        if (tailored) {
-          const currentTech = tailored.skills?.technical || [];
-          if (!currentTech.includes(skill)) {
-            setTailored({
-              ...tailored,
-              skills: {
-                ...tailored.skills,
-                technical: [...currentTech, skill],
-              },
-            });
-          }
-        }
-        toast.success(`Confirmed "${skill}" & added to resume!`);
-      } else {
-        next.delete(skill);
-        toast.info(`Unconfirmed "${skill}"`);
-      }
+      if (isAdding) next.add(skill);
+      else next.delete(skill);
       return next;
     });
+
+    // 2. Update local tailored preview resume
+    if (tailored) {
+      const currentTech = tailored.skills?.technical || [];
+      if (isAdding) {
+        if (!currentTech.includes(skill)) {
+          setTailored({
+            ...tailored,
+            skills: {
+              ...tailored.skills,
+              technical: [...currentTech, skill],
+            },
+          });
+        }
+      } else {
+        setTailored({
+          ...tailored,
+          skills: {
+            ...tailored.skills,
+            technical: currentTech.filter((s: string) => s !== skill),
+          },
+        });
+      }
+    }
+
+    if (isAdding) {
+      toast.success(`Confirmed "${skill}" & added to resume!`);
+    } else {
+      toast.info(`Unconfirmed "${skill}"`);
+    }
+
+    // 3. Persist to Master Profile in the database so it applies to all future tailors & templates
+    (async () => {
+      try {
+        const res = await api<{ profile: any }>("/api/resume");
+        if (res?.profile) {
+          const profile = res.profile;
+          const currentSkills = profile.skills || { technical: [], soft: [], languages: [], tools: [] };
+          const currentTech = currentSkills.technical || [];
+
+          let updatedTech;
+          if (isAdding) {
+            if (currentTech.includes(skill)) return; // Already exists in master
+            updatedTech = [...currentTech, skill];
+          } else {
+            updatedTech = currentTech.filter((s: string) => s !== skill);
+          }
+
+          const updatedSkills = {
+            ...currentSkills,
+            technical: updatedTech,
+          };
+
+          await api("/api/resume", {
+            method: "PUT",
+            body: JSON.stringify({
+              ...profile,
+              skills: updatedSkills,
+            }),
+          });
+        }
+      } catch (err) {
+        console.error("Failed to sync confirmed skill to Master Profile:", err);
+      }
+    })();
   };
 
   /* Export DOCX & PDF */

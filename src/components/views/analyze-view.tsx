@@ -221,6 +221,8 @@ export function AnalyzeView() {
       toast.error("Please paste a longer job description (at least 20 characters).");
       return;
     }
+    // Clean all previous/stale analysis data before starting
+    setResult(null);
     setPhase("loading");
     try {
       const res = await api<AnalysisResult>("/api/analysis/match", {
@@ -247,6 +249,7 @@ export function AnalyzeView() {
   };
 
   const handleOpenRecent = async (id: string) => {
+    setResult(null);
     setPhase("loading");
     setLoadingMsg("Loading saved analysis...");
     try {
@@ -272,6 +275,12 @@ export function AnalyzeView() {
   const resetToInput = () => {
     setResult(null);
     setPhase("input");
+    // Clear inputs to start a fresh job analysis from scratch
+    setDescription("");
+    setJobTitle("");
+    setCompany("");
+    setLocation("");
+    setUrl("");
   };
 
   const goToTailor = () => {
@@ -550,8 +559,9 @@ function ResultsView({
 }) {
   const { job, analysis, matchScore } = result;
   const color = scoreColor(matchScore);
-  const isV2 = analysis.analysisVersion === "v2" || analysis.analysisVersion === "v3";
-  const isV3 = analysis.analysisVersion === "v3";
+  const isV2 = ["v2", "v3", "v4"].includes(analysis.analysisVersion ?? "");
+  const isV3 = ["v3", "v4"].includes(analysis.analysisVersion ?? "");
+  const isV4 = analysis.analysisVersion === "v4";
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-8 md:px-6">
@@ -561,7 +571,13 @@ function ResultsView({
           <ArrowLeft className="size-4" />
           Analyze Another Job
         </Button>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 items-center">
+          {isV4 && (
+            <Badge variant="outline" className="gap-1.5 text-[10px] font-semibold bg-primary/5 border-primary/30 text-primary">
+              <Sparkles className="size-2.5" />
+              v4 Engine · Evidence-Based
+            </Badge>
+          )}
           <Button variant="outline" onClick={onCoverLetter}>
             <Mail className="size-4" />
             Generate Cover Letter
@@ -929,56 +945,75 @@ function ScoreBreakdownCard({ breakdown }: { breakdown: ScoreBreakdownItem[] }) 
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-base">
           <Target className="size-4 text-muted-foreground" />
-          ATS Score Breakdown
+          Score Breakdown
         </CardTitle>
         <CardDescription>
-          Every point is explained. Each dimension shows exactly why it was scored.
+          How each dimension contributed to your ATS match score.
         </CardDescription>
       </CardHeader>
-      <CardContent>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b text-xs text-muted-foreground">
-                <th className="text-left pb-2 font-semibold">Dimension</th>
-                <th className="text-center pb-2 font-semibold w-16">Weight</th>
-                <th className="text-center pb-2 font-semibold w-16">Score</th>
-                <th className="text-center pb-2 font-semibold w-20">Weighted</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {breakdown.map((item) => (
-                <tr key={item.dimension}>
-                  <td className="py-2.5 pr-3">
-                    <TooltipProvider>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <div className="flex items-center gap-1.5 cursor-help">
-                            <span className="font-medium">{item.dimension}</span>
-                            <Info className="size-3 text-muted-foreground/60" />
-                          </div>
-                        </TooltipTrigger>
-                        <TooltipContent side="right" className="max-w-[260px]">
-                          <p>{item.rationale}</p>
-                        </TooltipContent>
-                      </Tooltip>
-                    </TooltipProvider>
-                  </td>
-                  <td className="text-center text-muted-foreground py-2.5">
-                    {Math.round(item.weight * 100)}%
-                  </td>
-                  <td className="text-center font-bold py-2.5" style={{ color: scoreColor(item.rawScore) }}>
-                    {item.rawScore}
-                  </td>
-                  <td className="text-center py-2.5">
-                    <span className="inline-block rounded-full px-2 py-0.5 text-xs font-semibold bg-muted">
-                      {item.weightedScore}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <CardContent className="space-y-4">
+        {breakdown.map((item) => {
+          const pct = Math.round(item.rawScore);
+          const barColor =
+            pct >= 70
+              ? "bg-emerald-500"
+              : pct >= 40
+              ? "bg-amber-400"
+              : "bg-red-400";
+          const textColor =
+            pct >= 70
+              ? "text-emerald-700 dark:text-emerald-400"
+              : pct >= 40
+              ? "text-amber-700 dark:text-amber-400"
+              : "text-red-700 dark:text-red-400";
+          const bgColor =
+            pct >= 70
+              ? "bg-emerald-50 dark:bg-emerald-500/10"
+              : pct >= 40
+              ? "bg-amber-50 dark:bg-amber-500/10"
+              : "bg-red-50 dark:bg-red-500/10";
+
+          return (
+            <TooltipProvider key={item.dimension}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div className="group cursor-help space-y-1.5">
+                    <div className="flex items-center justify-between text-sm">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-medium">{item.dimension}</span>
+                        <Info className="size-3 text-muted-foreground/50 group-hover:text-muted-foreground transition-colors" />
+                        <span className="text-[11px] text-muted-foreground">
+                          {Math.round(item.weight * 100)}% weight
+                        </span>
+                      </div>
+                      <span className={`rounded px-1.5 py-0.5 text-xs font-bold tabular-nums ${textColor} ${bgColor}`}>
+                        {pct}/100
+                      </span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                      <div
+                        className={`h-full rounded-full transition-all duration-500 ${barColor}`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent side="top" className="max-w-[280px]">
+                  <p className="text-xs">{item.rationale}</p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          );
+        })}
+
+        {/* Weighted total */}
+        <div className="pt-2 border-t">
+          <div className="flex items-center justify-between text-sm font-semibold">
+            <span>Weighted Total</span>
+            <span className="tabular-nums">
+              {breakdown.reduce((s, i) => s + (i.weightedScore ?? 0), 0).toFixed(1)}
+            </span>
+          </div>
         </div>
       </CardContent>
     </Card>
@@ -1030,10 +1065,10 @@ function CriticalMissingCard({
         <div>
           <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-red-600 dark:text-red-400">
             <ShieldAlert className="size-3.5" />
-            Missing Critical Skills ({critical.length})
+            Missing Required Skills ({critical.length})
           </div>
           <p className="mb-2 text-xs text-muted-foreground">
-            These are <strong>required</strong> qualifications — gaps here directly reduce your ATS score.
+            These are <strong>required</strong> qualifications — gaps here directly reduce your ATS score. If you have related experience, name it explicitly.
           </p>
           {critical.length === 0 ? (
             <p className="text-sm text-emerald-600 dark:text-emerald-400 font-medium">
@@ -1437,7 +1472,7 @@ function SuggestionsCard({ suggestions }: { suggestions: Suggestion[] }) {
                 <p className="text-xs leading-relaxed text-muted-foreground">
                   {s.why}
                 </p>
-                <div className="mt-auto flex items-center gap-1.5 pt-1">
+                <div className="mt-auto flex items-center gap-1.5 pt-1 flex-wrap">
                   <Badge variant="secondary" className="font-normal text-[11px]">
                     {s.category}
                   </Badge>
@@ -1447,6 +1482,11 @@ function SuggestionsCard({ suggestions }: { suggestions: Suggestion[] }) {
                       <code className="rounded bg-muted px-1 py-0.5 text-[10px]">
                         {s.keyword}
                       </code>
+                    </span>
+                  )}
+                  {(s as any).estimatedGain && (
+                    <span className="ml-auto text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                      {(s as any).estimatedGain}
                     </span>
                   )}
                 </div>
@@ -1619,6 +1659,10 @@ function MatchBreakdownCard({ breakdown }: { breakdown: MatchBreakdown }) {
 /* ------------------------------------------------------------------ */
 
 function EvidenceSkillsCard({ evidence }: { evidence: EvidenceSkill[] }) {
+  // Sort: explicit first, then inferred, then partial
+  const sortOrder = { explicit: 0, inferred: 1, partial: 2 };
+  const sorted = [...evidence].sort((a, b) => (sortOrder[a.type as keyof typeof sortOrder] ?? 3) - (sortOrder[b.type as keyof typeof sortOrder] ?? 3));
+
   return (
     <Card>
       <CardHeader className="pb-3">
@@ -1627,10 +1671,17 @@ function EvidenceSkillsCard({ evidence }: { evidence: EvidenceSkill[] }) {
           Recruiter Skills Verification
         </CardTitle>
         <CardDescription>
-          Detailed match confidence levels and resume evidence tracing.
+          Evidence-based match audit. Every skill is traced to your resume.
         </CardDescription>
       </CardHeader>
       <CardContent className="p-0">
+        {/* Legend */}
+        <div className="flex flex-wrap gap-2 px-4 py-2.5 border-b bg-muted/20">
+          <span className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wide self-center mr-1">Legend:</span>
+          <Badge variant="outline" className="text-[10px] font-medium border-emerald-300 bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-400">Explicit — listed directly</Badge>
+          <Badge variant="outline" className="text-[10px] font-medium border-blue-300 bg-blue-50 text-blue-800 dark:bg-blue-500/10 dark:text-blue-400">Inferred — demonstrated in bullets</Badge>
+          <Badge variant="outline" className="text-[10px] font-medium border-amber-300 bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-400">Partial — adjacent/related skill</Badge>
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left border-collapse">
             <thead>
@@ -1641,7 +1692,7 @@ function EvidenceSkillsCard({ evidence }: { evidence: EvidenceSkill[] }) {
               </tr>
             </thead>
             <tbody className="divide-y">
-              {evidence.map((item, idx) => {
+              {sorted.map((item, idx) => {
                 const badgeClass =
                   item.type === "explicit"
                     ? "border-emerald-300 bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-400"

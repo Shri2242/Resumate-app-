@@ -15,7 +15,16 @@ import type { SessionUser } from "@/types";
 const COOKIE_NAME = "aras_session";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 7; // 7 days (seconds)
 
-// In sandbox, fall back to a stable dev secret if env not set.
+// Security: require SESSION_SECRET in production — crash fast if missing.
+if (process.env.NODE_ENV === "production" && !process.env.SESSION_SECRET) {
+  throw new Error(
+    "[auth] SESSION_SECRET environment variable must be set in production. " +
+    "Generate one with: openssl rand -base64 32"
+  );
+}
+
+// In development, fall back to a stable local secret if env not set.
+// This fallback is intentionally NEVER reached in production (enforced above).
 const SECRET =
   process.env.SESSION_SECRET ||
   "aras-dev-secret-change-in-production-9f3a7c1e2b8d4a6f";
@@ -56,7 +65,13 @@ export function verifySessionToken(token: string): TokenPayload | null {
   const [payloadStr, sig] = token.split(".");
   if (!payloadStr || !sig) return null;
   const expectedSig = hmacSign(payloadStr);
-  if (sig !== expectedSig) return null;
+  // Security: use constant-time comparison to prevent timing attacks.
+  // String equality (===) leaks information about how many chars match.
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expBuf.length || !timingSafeEqual(sigBuf, expBuf)) {
+    return null;
+  }
   try {
     const payload = JSON.parse(
       Buffer.from(payloadStr, "base64url").toString("utf8")
@@ -157,20 +172,23 @@ export async function getSession(): Promise<SessionUser | null> {
     // headers() not available in this context — ignore
   }
 
-  // 3. Dev/Local mode fallback (guarantees local requests never fail with 401 Unauthorized)
-  try {
-    const firstUser = await db.user.findFirst({
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        onboardingComplete: true,
-        onboardingStep: true,
-      },
-    });
-    if (firstUser) return firstUser;
-  } catch {
-    // DB not reachable - return null
+  // 3. Dev-only fallback: auto-authenticate as the first user so local
+  // development never requires manual login. NEVER runs in production.
+  if (process.env.NODE_ENV !== "production") {
+    try {
+      const firstUser = await db.user.findFirst({
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          onboardingComplete: true,
+          onboardingStep: true,
+        },
+      });
+      if (firstUser) return firstUser;
+    } catch {
+      // DB not reachable — return null
+    }
   }
 
   return null;

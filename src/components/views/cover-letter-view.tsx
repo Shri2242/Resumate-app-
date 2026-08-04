@@ -22,6 +22,7 @@ import {
   LayoutTemplate,
 } from "lucide-react";
 import { toast } from "sonner";
+import { sanitizeFileName } from "@/lib/utils/file-name";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -142,9 +143,6 @@ function countWords(text: string): number {
   return t.split(/\s+/).length;
 }
 
-function sanitizeFileName(name: string): string {
-  return name.replace(/[^a-zA-Z0-9_\- ]/g, "").replace(/\s+/g, "_") || "CoverLetter";
-}
 
 /* ------------------------------------------------------------------ */
 /* Main view                                                           */
@@ -193,6 +191,13 @@ export function CoverLetterView() {
     } finally {
       setLoadingJob(false);
     }
+  }, [activeJobId]);
+
+  // Reset cover letter states synchronously when activeJobId changes
+  useEffect(() => {
+    setJob(null);
+    setContent("");
+    setLetterId(null);
   }, [activeJobId]);
 
   useEffect(() => {

@@ -677,9 +677,33 @@ export function HistoryView() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 p-8 text-muted-foreground">
-        <Loader2 className="size-8 animate-spin text-primary" />
-        <p className="text-sm">Loading version history…</p>
+      <div className="mx-auto max-w-7xl px-4 py-6">
+        <div className="mb-6">
+          <div className="h-8 w-48 bg-muted animate-pulse rounded mb-2" />
+          <div className="h-4 w-32 bg-muted animate-pulse rounded" />
+        </div>
+        <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="h-9 flex-1 bg-muted animate-pulse rounded" />
+          <div className="flex gap-2">
+            <div className="h-9 w-20 bg-muted animate-pulse rounded" />
+            <div className="h-9 w-32 bg-muted animate-pulse rounded" />
+            <div className="h-9 w-24 bg-muted animate-pulse rounded" />
+          </div>
+        </div>
+        <div className="rounded-xl border bg-card overflow-hidden">
+          <div className="grid grid-cols-6 gap-4 px-4 py-3 border-b bg-muted/30">
+            {["Star", "Date", "Job Title", "Company", "Match", "Actions"].map(h => (
+              <div key={h} className="h-4 w-full bg-muted animate-pulse rounded" />
+            ))}
+          </div>
+          {[0, 1, 2, 3, 4].map(i => (
+            <div key={i} className="grid grid-cols-6 gap-4 px-4 py-4 border-b last:border-0">
+              {[1, 1, 1, 1, 1, 1].map((_, j) => (
+                <div key={j} className="h-4 bg-muted animate-pulse rounded" style={{ opacity: 1 - j * 0.1 }} />
+              ))}
+            </div>
+          ))}
+        </div>
       </div>
     );
   }

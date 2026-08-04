@@ -136,6 +136,8 @@ model UploadedFile {
   fileSize    Int
   fileData    String   // base64-encoded file content (SQLite, small files only)
   uploadedAt  DateTime @default(now())
+
+  @@index([userId])
 }
 
 model JobAnalysis {
@@ -161,6 +163,9 @@ model JobAnalysis {
   resumeVersions ResumeVersion[]
   coverLetters   CoverLetter[]
   applications   Application[]
+
+  @@index([userId])
+  @@index([userId, createdAt])
 }
 
 model ResumeVersion {
@@ -182,6 +187,10 @@ model ResumeVersion {
   tags            String   @default("[]")
   notes           String   @default("")
   createdAt       DateTime @default(now())
+
+  @@index([userId])
+  @@index([userId, createdAt])
+  @@index([jobAnalysisId])
 }
 
 model CoverLetter {
@@ -197,6 +206,9 @@ model CoverLetter {
   jobTitle      String   @default("")
   company       String   @default("")
   createdAt     DateTime @default(now())
+
+  @@index([userId])
+  @@index([jobAnalysisId])
 }
 
 model Application {
@@ -215,6 +227,9 @@ model Application {
   deadline      DateTime?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
+
+  @@index([userId])
+  @@index([userId, status])
 }
 
 model ExportRecord {
@@ -227,6 +242,8 @@ model ExportRecord {
   jobTitle    String   @default("")
   company     String   @default("")
   createdAt   DateTime @default(now())
+
+  @@index([userId])
 }
 
 model Settings {
@@ -252,5 +269,7 @@ model StrengthReport {
   overall     Int
   grade       String
   createdAt   DateTime @default(now())
+
+  @@index([userId])
 }
 
