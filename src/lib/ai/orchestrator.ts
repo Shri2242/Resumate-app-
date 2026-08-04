@@ -140,7 +140,12 @@ async function chatJson<T>(
       const content = await chatComplete(system, user, {
         jsonMode: USE_DEEPSEEK,
       });
-      return extractJson<T>(content);
+      try {
+        return extractJson<T>(content);
+      } catch (parseErr) {
+        console.error("[chatJson] Failed to parse JSON. Raw content was:\n", content);
+        throw parseErr;
+      }
     } catch (err) {
       lastErr = err;
       if (attempt < retries) {
@@ -1558,6 +1563,33 @@ function fallbackAnalyzeMatch(profile: Profile, job: JobData): MatchAnalysis {
       : `Adding quantified metrics and preferred skills (${missingPreferred.slice(0, 2).join(", ")}) can improve your profile signal by ${tailoringGain}%.`,
   };
 
+  // --- AI Hiring Copilot fallback additions ---
+  const fitScores = {
+    atsMatch: overall,
+    recruiterFit: Math.min(100, Math.max(0, Math.round(overall * 0.95))),
+    technicalFit: requiredScore,
+    productFit: Math.min(100, Math.max(0, Math.round((matchedPreferred.length / (uniquePreferred.length || 1)) * 100))),
+    domainFit: domainScore,
+    experienceFit: expScore,
+    cultureFit: 70, // Generic baseline
+    hiringConfidence: Math.min(100, Math.max(0, Math.round(overall * 0.9))),
+  };
+
+  const hiringRisks = missingRequired.length > 0
+    ? [`Missing critical required skills: ${missingRequired.slice(0, 3).join(", ")}.`]
+    : ["No major required technical gaps found."];
+
+  const predictedQuestions = missingRequired.slice(0, 3).map(
+    (sk) => `Can you describe a project where you utilized ${sk} and how you solved technical challenges with it?`
+  );
+  if (predictedQuestions.length === 0) {
+    predictedQuestions.push("What is your approach to aligning stakeholder expectations on project timelines?");
+    predictedQuestions.push("Describe a situation where you had to quickly ramp up on a new technology stack.");
+  }
+
+  const fitLabel = overall >= 85 ? "Excellent Fit" : overall >= 70 ? "Strong Fit" : overall >= 55 ? "Moderate Fit" : overall >= 40 ? "Weak Fit" : "Poor Fit";
+  const recruiterSummary = `Based on a rule-based evaluation, the candidate is a ${fitLabel} with an overall score of ${overall}%. Core strengths include: ${whyStrongMatch.slice(0, 2).join(" ")} ${missingRequired.length > 0 ? `Areas of concern are the absence of critical skills: ${missingRequired.slice(0, 3).join(", ")}.` : "No major required gaps found."}`;
+
   const rawResult: MatchAnalysis = {
     overall,
     categories: [
@@ -1580,11 +1612,15 @@ function fallbackAnalyzeMatch(profile: Profile, job: JobData): MatchAnalysis {
     improvementOpportunities,
     transferableSkills,
     expectedScoreAfterTailoring,
-    analysisVersion: "v4" as any,
+    analysisVersion: "v5",
     evidenceSkills,
     matchBreakdown,
     recruiterConfidence,
     expectedImprovement,
+    fitScores,
+    hiringRisks,
+    predictedQuestions,
+    recruiterSummary,
   };
 
   // Run consistency validation on the fallback result too
