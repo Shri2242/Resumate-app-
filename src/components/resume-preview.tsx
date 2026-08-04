@@ -36,6 +36,29 @@ const ACCENTS: Record<string, string> = {
   scimics: "#000000",
 };
 
+export function normalizeTemplateId(id: string): string {
+  switch (id) {
+    case "custom1":
+    case "classic":
+      return "shrikant";
+    case "custom2":
+    case "finance_banking":
+      return "scimics";
+    case "modern_pro":
+    case "compact_engineering":
+      return "modern_blue";
+    case "product_manager":
+    case "silicon_valley":
+      return "sidebar";
+    case "minimal_tech":
+    case "minimal":
+    case "ice":
+      return "ice";
+    default:
+      return id;
+  }
+}
+
 export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
   function ResumePreview(
     {
@@ -51,7 +74,8 @@ export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
     },
     ref
   ) {
-    const accent = ACCENTS[templateId] || "#1e3a8a";
+    const activeId = normalizeTemplateId(templateId);
+    const accent = ACCENTS[activeId] || "#1e3a8a";
     const p = content.personalInfo || {} as PersonalInfo;
 
     const handleTextEdit = (
@@ -198,7 +222,7 @@ export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
     // =========================================================================
     // 1. SHRIKANT TEMPLATE (Shrikant Jaiswal.pdf) — LaTeX Style
     // =========================================================================
-    if (templateId === "shrikant") {
+    if (activeId === "shrikant") {
       return (
         <div
           ref={ref}
@@ -367,7 +391,7 @@ export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
     // =========================================================================
     // 2. MODERN BLUE TEMPLATE (Shrikant_Jaiswal_Resume_redBus.pdf)
     // =========================================================================
-    if (templateId === "modern_blue") {
+    if (activeId === "modern_blue") {
       return (
         <div
           ref={ref}
@@ -493,7 +517,7 @@ export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
     // =========================================================================
     // 3. SIDEBAR TWO-COLUMN TEMPLATE (fanzeyi cv template.pdf)
     // =========================================================================
-    if (templateId === "sidebar") {
+    if (activeId === "sidebar") {
       return (
         <div
           ref={ref}
@@ -642,7 +666,7 @@ export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
     // =========================================================================
     // 4. ICE MINIMAL ACADEMIC TEMPLATE (ice template 1.pdf)
     // =========================================================================
-    if (templateId === "ice") {
+    if (activeId === "ice") {
       return (
         <div
           ref={ref}

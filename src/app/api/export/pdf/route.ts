@@ -151,23 +151,48 @@ interface RectOp {
 
 type DrawOp = Op | LineOp | RectOp;
 
+function normalizeTemplateId(id: string): string {
+  switch (id) {
+    case "custom1":
+    case "classic":
+      return "shrikant";
+    case "custom2":
+    case "finance_banking":
+      return "scimics";
+    case "modern_pro":
+    case "compact_engineering":
+      return "modern_blue";
+    case "product_manager":
+    case "silicon_valley":
+      return "sidebar";
+    case "minimal_tech":
+    case "minimal":
+    case "ice":
+      return "ice";
+    default:
+      return id;
+  }
+}
+
 // ─────────────────────────────────────────────────────────────────
 //  Main PDF Router
 // ─────────────────────────────────────────────────────────────────
-function buildResumePdf(t: TailoredContent, templateId: TemplateId = "shrikant"): Uint8Array {
+function buildResumePdf(t: TailoredContent, templateId: string = "shrikant"): Uint8Array {
   const PW = 595.28;   // A4 width
   const PH = 841.89;   // A4 height
 
-  if (templateId === "sidebar") {
+  const activeId = normalizeTemplateId(templateId);
+
+  if (activeId === "sidebar") {
     return buildSidebarPdf(t, PW, PH);
   }
-  if (templateId === "modern_blue") {
+  if (activeId === "modern_blue") {
     return buildModernBluePdf(t, PW, PH);
   }
-  if (templateId === "ice") {
+  if (activeId === "ice") {
     return buildIcePdf(t, PW, PH);
   }
-  if (templateId === "scimics") {
+  if (activeId === "scimics") {
     return buildScimicsPdf(t, PW, PH);
   }
 
