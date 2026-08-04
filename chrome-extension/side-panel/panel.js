@@ -173,8 +173,8 @@ async function handleAnalyze() {
 function renderAnalysis(result) {
   const { analysis, job } = result;
   const score = Math.round(analysis.overall || 0);
-  const isV2 = analysis.analysisVersion === "v2" || analysis.analysisVersion === "v3";
-  const isV3 = analysis.analysisVersion === "v3";
+  const isV2 = ["v2", "v3", "v4", "v5"].includes(analysis.analysisVersion);
+  const isV3 = ["v3", "v4", "v5"].includes(analysis.analysisVersion);
 
   // Gauge
   const gauge = document.getElementById("gauge-fill");
@@ -236,6 +236,106 @@ function renderAnalysis(result) {
 
   // Suggestions always show
   renderSuggestions(analysis.suggestions);
+
+  // v5: AI Hiring Copilot additions
+  renderRecruiterSummary(analysis.recruiterSummary);
+  renderHiringRisks(analysis.hiringRisks);
+  renderPredictedQuestions(analysis.predictedQuestions);
+  renderFitScores(analysis.fitScores, score);
+}
+
+// ---- v5: AI Recruiter Pitch Summary ----
+function renderRecruiterSummary(summary) {
+  const section = document.getElementById("recruiter-summary-section");
+  const el = document.getElementById("recruiter-summary-text");
+  if (!summary) {
+    section?.classList.add("hidden");
+    return;
+  }
+  section?.classList.remove("hidden");
+  if (el) el.textContent = summary;
+}
+
+// ---- v5: Hiring Risks ----
+function renderHiringRisks(risks) {
+  const section = document.getElementById("hiring-risks-section");
+  const list = document.getElementById("hiring-risks-list");
+  if (!risks || risks.length === 0) {
+    section?.classList.add("hidden");
+    return;
+  }
+  section?.classList.remove("hidden");
+  if (list) {
+    list.innerHTML = "";
+    for (const risk of risks) {
+      const li = document.createElement("li");
+      li.textContent = risk;
+      list.appendChild(li);
+    }
+  }
+}
+
+// ---- v5: Predicted Questions ----
+function renderPredictedQuestions(questions) {
+  const section = document.getElementById("predicted-questions-section");
+  const list = document.getElementById("predicted-questions-list");
+  if (!questions || questions.length === 0) {
+    section?.classList.add("hidden");
+    return;
+  }
+  section?.classList.remove("hidden");
+  if (list) {
+    list.innerHTML = "";
+    for (const q of questions) {
+      const li = document.createElement("li");
+      li.style.marginBottom = "6px";
+      li.innerHTML = `<span style="font-weight:400; color:var(--text);">${q}</span>`;
+      list.appendChild(li);
+    }
+  }
+}
+
+// ---- v5: Fit Scores Matrix ----
+function renderFitScores(fitScores, overallScore) {
+  const section = document.getElementById("fit-scores-section");
+  const container = document.getElementById("fit-scores-list");
+  if (!fitScores) {
+    section?.classList.add("hidden");
+    return;
+  }
+  section?.classList.remove("hidden");
+  if (!container) return;
+  container.innerHTML = "";
+
+  const labels = [
+    { key: "atsMatch", label: "ATS Match" },
+    { key: "recruiterFit", label: "Recruiter Fit" },
+    { key: "technicalFit", label: "Technical Fit" },
+    { key: "productFit", label: "Product Fit" },
+    { key: "domainFit", label: "Domain Fit" },
+    { key: "experienceFit", label: "Experience Fit" },
+    { key: "cultureFit", label: "Culture Fit" },
+    { key: "hiringConfidence", label: "Hiring Confidence" }
+  ];
+
+  for (const s of labels) {
+    const val = fitScores[s.key] ?? overallScore ?? 0;
+    const item = document.createElement("div");
+    item.style.cssText = "display:flex; flex-direction:column; gap:3px; font-size:11px; margin-bottom:8px;";
+
+    const barColor = val >= 70 ? "#16a34a" : val >= 40 ? "#d97706" : "#dc2626";
+
+    item.innerHTML = `
+      <div style="display:flex; justify-content:space-between; font-weight:600;">
+        <span>${s.label}</span>
+        <span style="color:${barColor}">${val}%</span>
+      </div>
+      <div style="background:#e2e8f0; height:6px; border-radius:3px; overflow:hidden; width:100%;">
+        <div style="background:${barColor}; width:${val}%; height:100%;"></div>
+      </div>
+    `;
+    container.appendChild(item);
+  }
 }
 
 // ---- v2: Why You're a Strong Match ----
