@@ -605,20 +605,20 @@ function ResultsView({
             fitSummary={analysis.fitSummary}
           />
 
-          {/* 1a. AI Hiring Copilot additions (v5 only) */}
-          {isV5 && analysis.fitScores && (
+          {/* 1a. AI Hiring Copilot additions */}
+          {analysis.fitScores && (
             <FitScoresCard fitScores={analysis.fitScores} />
           )}
 
-          {isV5 && analysis.recruiterSummary && (
+          {analysis.recruiterSummary && (
             <RecruiterSummaryCard summary={analysis.recruiterSummary} />
           )}
 
-          {isV5 && analysis.hiringRisks && analysis.hiringRisks.length > 0 && (
+          {analysis.hiringRisks && analysis.hiringRisks.length > 0 && (
             <HiringRisksCard risks={analysis.hiringRisks} />
           )}
 
-          {isV5 && analysis.predictedQuestions && analysis.predictedQuestions.length > 0 && (
+          {analysis.predictedQuestions && analysis.predictedQuestions.length > 0 && (
             <PredictedQuestionsCard questions={analysis.predictedQuestions} />
           )}
 
