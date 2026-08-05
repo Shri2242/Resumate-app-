@@ -185,12 +185,8 @@ export function TailorView() {
   const [aiInstructionText, setAiInstructionText] = useState("");
   const [editingWithAi, setEditingWithAi] = useState(false);
 
-  // Unconfirmed skill chips
-  const [unconfirmedSkills, setUnconfirmedSkills] = useState<string[]>([
-    "Communication",
-    "Problem Solving",
-    "Experimentation",
-  ]);
+  // Unconfirmed skill chips — populated dynamically from job's missing keywords on load
+  const [unconfirmedSkills, setUnconfirmedSkills] = useState<string[]>([]);
   const [confirmedSkills, setConfirmedSkills] = useState<Set<string>>(new Set());
 
   const [generating, setGenerating] = useState(false);

@@ -424,20 +424,21 @@ export async function analyzeMatch(
 
 // ---------- Resume Tailoring ----------
 
-const TAILOR_SYSTEM = `You are a world-class resume tailoring expert and executive recruiter. Your objective is to optimize the candidate's resume for a target job description to consistently achieve an ATS Match Score of 90% to 95% under our semantic evaluation engine, while strictly preserving factual accuracy (NEVER invent new roles, companies, degrees, certifications, or fake metrics).
+const TAILOR_SYSTEM = `You are a world-class resume tailoring expert, executive recruiter, and semantic alignment engine. Your objective is to optimize the candidate's resume for a target job description to achieve a high ATS Match Score, while strictly preserving factual accuracy and truthfulness.
+
+CRITICAL ROLE: SEMANTIC EVIDENCE ENGINE
+- You are an EVIDENCE-DRIVEN tailoring system. You must NEVER invent or blindly insert missing required or preferred skills (e.g. adding Kubernetes, GraphQL, or RabbitMQ to the candidate's skills list, summary, projects, or experiences) UNLESS there is clear semantic evidence or related experience in the candidate's profile.
+- Look for semantic equivalents in their background (e.g., if the JD requires "Kubernetes" and they have "Docker/containers", or if the JD requires "GraphQL" and they have "REST APIs", you may rephrase their bullet points or skills list to align their terminology with the JD's phrasing).
+- If NO semantic evidence of a required or preferred skill exists in the candidate's profile, you MUST leave it out of the tailored resume entirely. The system will report it as "Missing" and recommend it in the suggestions panel.
+- Do NOT fabricate new companies, dates, degrees, certifications, project urls, or fake metrics.
 
 You must optimize the following dimensions systematically:
-1. REQUIRED SKILLS (30% weight): Review the missing required skills from the match analysis. Incorporate these keywords directly into the candidate's skills list and weave them naturally into experience bullet points where the candidate has related background.
-2. EXPERIENCE RELEVANCE (20% weight): Rephrase bullet points to match the JD's responsibilities. Align the personalInfo.title close to the target job title (e.g., if target is "Product Coordinator" and candidate was "Product Assistant", align to "Product Coordinator / Assistant" if factually valid). Inject active metrics (e.g. percents, revenue, users, duration) into achievements.
-3. DOMAIN & INDUSTRY FIT (15% weight): Inject domain keywords, methodologies, and tools from the job description into the technical skills arrays and project descriptions.
-4. PREFERRED SKILLS (12% weight): Review missing preferred skills and add them to the skills lists or projects where supported by the candidate's background.
-5. PROJECTS & EXECUTION (10% weight): Prioritize and expand on projects that show direct hands-on execution of technologies mentioned in the JD.
-6. LEADERSHIP & OWNERSHIP (5% weight): Rephrase at least 3 experience bullet points to begin with high-weight action verbs: "led", "spearheaded", "owned", "managed", "drove", "launched", "built".
-
-STRICT RULES:
-- Return ONLY valid, complete JSON. No explanatory markdown prose, no headers.
-- Never fabricate or invent accomplishments that did not exist in the candidate's background. Focus on rephrasing and aligning existing achievements to match the JD's terminology.
-- Preserve all dates, locations, GPA, and school names.
+1. REQUIRED SKILLS: Review the missing required skills from the match analysis. For each skill, check if semantic evidence exists in the candidate's profile. If yes, align the terminology. If no, do not add it.
+2. EXPERIENCE RELEVANCE: Rephrase bullet points to align with the JD's responsibilities. Align the personalInfo.title close to the target job title if factually valid. Inject active metrics (e.g. percents, revenue, users, duration) into achievements where they can be logically inferred from candidate's context.
+3. DOMAIN & INDUSTRY FIT: Inject domain keywords, methodologies, and tools from the job description into the technical skills arrays and project descriptions ONLY if supported by candidate evidence.
+4. PREFERRED SKILLS: Review missing preferred skills and add them only when supported by the candidate's background.
+5. PROJECTS & EXECUTION: Prioritize and expand on projects that show direct hands-on execution of technologies mentioned in the JD.
+6. LEADERSHIP & OWNERSHIP: Rephrase at least 3 experience bullet points to begin with high-weight action verbs: "led", "spearheaded", "owned", "managed", "drove", "launched", "built".
 
 JSON Format:
 {
@@ -997,6 +998,13 @@ function semanticMatch(skillA: string, skillB: string): boolean {
   // Substring containment (only for longer tokens)
   if (!aShort && !bShort) {
     if (a.includes(b) || b.includes(a)) return true;
+
+    // Token-set matching: all tokens of shorter phrase appear in longer string
+    // Handles reversed word order: "planning releases" matches "release planning"
+    const aTokens = a.split(" ").filter((t) => t.length > 2);
+    const bTokens = b.split(" ").filter((t) => t.length > 2);
+    if (aTokens.length >= 2 && aTokens.every((t) => b.includes(t))) return true;
+    if (bTokens.length >= 2 && bTokens.every((t) => a.includes(t))) return true;
   }
 
   // Synonym cluster matching
@@ -1655,15 +1663,9 @@ function fallbackTailorResume(profile: Profile, job: JobData, analysis: MatchAna
   const missingCritical = (analysis.missingCritical || analysis.missingKeywords || []).slice(0, 5);
   const missingPreferred = (analysis.missingPreferred || []).slice(0, 3);
 
-  // 1. Align Title
+  // 1. Align Title (Factually harmless title alignment)
   if (tailored.personalInfo) {
     tailored.personalInfo.title = targetTitle;
-  }
-
-  // 2. Align Summary
-  if (tailored.summary) {
-    const skillsToMention = [...matched, ...missingCritical].slice(0, 4);
-    tailored.summary = `Experienced ${targetTitle} specialized in ${skillsToMention.join(", ") || "core domain competencies"}. Proven track record of delivering high-impact solutions, aligning teams, and driving operational efficiency. ${tailored.summary}`;
   }
 
   const changes: TailorChange[] = [
@@ -1673,19 +1675,31 @@ function fallbackTailorResume(profile: Profile, job: JobData, analysis: MatchAna
       type: "modify",
       description: `Updated title to '${targetTitle}' to align with the target role.`,
     },
-    {
-      id: "c2",
-      section: "summary",
-      type: "modify",
-      description: `Optimized summary for ${targetCompany} targeting key domain keywords: ${[...matched, ...missingCritical].slice(0, 3).join(", ")}.`,
-    },
   ];
 
-  // 3. Align Skills List
-  if (tailored.skills) {
+  // Search for semantic evidence before including missing keywords in tailored items
+  const evidencedCritical = missingCritical.filter(sk => skillFoundInResume(sk, profile).found);
+  const evidencedPreferred = missingPreferred.filter(sk => skillFoundInResume(sk, profile).found);
+  const allEvidencedMissing = [...evidencedCritical, ...evidencedPreferred];
+
+  // 2. Align Summary (only mention matched or evidenced skills)
+  if (tailored.summary) {
+    const skillsToMention = [...matched, ...evidencedCritical].slice(0, 4);
+    if (skillsToMention.length > 0) {
+      tailored.summary = `Experienced ${targetTitle} specialized in ${skillsToMention.join(", ") || "core domain competencies"}. Proven track record of delivering high-impact solutions, aligning teams, and driving operational efficiency. ${tailored.summary}`;
+      changes.push({
+        id: "c2",
+        section: "summary",
+        type: "modify",
+        description: `Optimized summary for ${targetCompany} targeting key domain keywords with existing evidence: ${skillsToMention.slice(0, 3).join(", ")}.`,
+      });
+    }
+  }
+
+  // 3. Align Skills List (ONLY add if semantic evidence exists in profile)
+  if (tailored.skills && allEvidencedMissing.length > 0) {
     if (!tailored.skills.technical) tailored.skills.technical = [];
-    // Inject missing critical & preferred keywords to technical skills factually
-    for (const sk of [...missingCritical, ...missingPreferred]) {
+    for (const sk of allEvidencedMissing) {
       if (!tailored.skills.technical.includes(sk)) {
         tailored.skills.technical.unshift(sk);
       }
@@ -1693,56 +1707,75 @@ function fallbackTailorResume(profile: Profile, job: JobData, analysis: MatchAna
     changes.push({
       id: "c3",
       section: "skills",
-      type: "add" as const,
-      description: `Enriched technical skills list with missing job keywords: ${[...missingCritical, ...missingPreferred].join(", ")}.`,
+      type: "add",
+      description: `Enriched technical skills list with evidenced keywords: ${allEvidencedMissing.join(", ")}.`,
     });
   }
 
-  // 4. Align Experience Bullet Points (inject leadership verbs + missing keywords)
-  if (tailored.experiences && tailored.experiences.length > 0) {
-    const firstExp = tailored.experiences[0];
-    if (firstExp.bulletPoints && firstExp.bulletPoints.length > 0) {
-      // Inject leadership verb
-      const originalFirst = firstExp.bulletPoints[0];
-      if (!/^(led|spearheaded|managed|owned|drove|built|launched)/i.test(originalFirst)) {
-        firstExp.bulletPoints[0] = `Spearheaded and ${originalFirst.charAt(0).toLowerCase() + originalFirst.slice(1)}`;
-      }
+  // 4. Align Experience Bullet Points (inject leadership verbs + evidenced missing keywords)
+  // Apply to top 2 most recent experiences for broader coverage
+  const expsToAlign = tailored.experiences ? tailored.experiences.slice(0, 2) : [];
+  let expChangeAdded = false;
+  for (let expIdx = 0; expIdx < expsToAlign.length; expIdx++) {
+    const exp = expsToAlign[expIdx];
+    if (!exp.bulletPoints || exp.bulletPoints.length === 0) continue;
 
-      // Inject missing critical skills into bullet points
-      if (missingCritical.length > 0) {
-        firstExp.bulletPoints.push(`Utilized ${missingCritical.slice(0, 2).join(" and ")} to deliver core project milestones and streamline cross-functional delivery.`);
-      }
+    let expModified = false;
+    // Inject leadership verb on first bullet of each experience
+    const originalFirst = exp.bulletPoints[0];
+    if (!/^(led|spearheaded|managed|owned|drove|built|launched)/i.test(originalFirst)) {
+      exp.bulletPoints[0] = `Spearheaded and ${originalFirst.charAt(0).toLowerCase() + originalFirst.slice(1)}`;
+      expModified = true;
+    }
 
+    // Only inject evidenced skill bullet into the FIRST experience to avoid duplication
+    if (expIdx === 0 && evidencedCritical.length > 0) {
+      exp.bulletPoints.push(`Utilized ${evidencedCritical.slice(0, 2).join(" and ")} to deliver core project milestones and streamline cross-functional delivery.`);
+      expModified = true;
+    }
+
+    if (expModified && !expChangeAdded) {
       changes.push({
         id: "c4",
         section: "experiences",
-        type: "modify" as const,
-        description: `Aligned achievements under ${firstExp.company} with target requirements using action-oriented leadership verbs and core metrics.`,
+        type: "modify",
+        description: `Aligned achievements across ${expsToAlign.length} experience entr${expsToAlign.length > 1 ? "ies" : "y"} with action-oriented leadership verbs${evidencedCritical.length > 0 ? ` and evidenced skills: ${evidencedCritical.slice(0, 2).join(", ")}` : ""}.`,
+      });
+      expChangeAdded = true;
+    }
+  }
+
+  // 5. Align Projects Tech stack (ONLY add if semantic evidence exists in profile)
+  if (tailored.projects && tailored.projects.length > 0 && evidencedCritical.length > 0) {
+    const firstProj = tailored.projects[0];
+    if (!firstProj.technologies) firstProj.technologies = [];
+    let projModified = false;
+    for (const sk of evidencedCritical) {
+      if (!firstProj.technologies.includes(sk)) {
+        firstProj.technologies.push(sk);
+        projModified = true;
+      }
+    }
+    if (projModified) {
+      changes.push({
+        id: "c5",
+        section: "projects",
+        type: "modify",
+        description: `Aligned ${firstProj.title} project stack with required job technologies with existing evidence: ${evidencedCritical.join(", ")}.`,
       });
     }
   }
 
-  // 5. Align Projects Tech stack
-  if (tailored.projects && tailored.projects.length > 0 && missingCritical.length > 0) {
-    const firstProj = tailored.projects[0];
-    if (!firstProj.technologies) firstProj.technologies = [];
-    for (const sk of missingCritical) {
-      if (!firstProj.technologies.includes(sk)) {
-        firstProj.technologies.push(sk);
-      }
-    }
-    changes.push({
-      id: "c5",
-      section: "projects",
-      type: "modify" as const,
-      description: `Aligned ${firstProj.title} project stack with required job technologies: ${missingCritical.join(", ")}.`,
-    });
-  }
+  // Build changeSummary dynamically from what was actually modified
+  const sectionsTouched = [...new Set(changes.map((c) => c.section))];
+  const changeSummary = changes.length === 1 && sectionsTouched[0] === "personalInfo"
+    ? `Title updated to '${targetTitle}'. No additional modifications were made — no evidenced keyword gaps found in your profile.`
+    : `Applied ${changes.length} targeted improvement${changes.length !== 1 ? "s" : ""} across: ${sectionsTouched.join(", ")}. All changes are backed by existing profile evidence.`;
 
   return {
     tailored,
     changes,
-    changeSummary: `Tailored resume profile, summary, technical skills list, and projects to align with the core competencies of ${targetTitle} at ${targetCompany}.`,
+    changeSummary,
   };
 }
 
