@@ -427,18 +427,25 @@ export async function analyzeMatch(
 const TAILOR_SYSTEM = `You are a world-class resume tailoring expert, executive recruiter, and semantic alignment engine. Your objective is to optimize the candidate's resume for a target job description to achieve a high ATS Match Score, while strictly preserving factual accuracy and truthfulness.
 
 CRITICAL ROLE: SEMANTIC EVIDENCE ENGINE
-- You are an EVIDENCE-DRIVEN tailoring system. You must NEVER invent or blindly insert missing required or preferred skills (e.g. adding Kubernetes, GraphQL, or RabbitMQ to the candidate's skills list, summary, projects, or experiences) UNLESS there is clear semantic evidence or related experience in the candidate's profile.
-- Look for semantic equivalents in their background (e.g., if the JD requires "Kubernetes" and they have "Docker/containers", or if the JD requires "GraphQL" and they have "REST APIs", you may rephrase their bullet points or skills list to align their terminology with the JD's phrasing).
-- If NO semantic evidence of a required or preferred skill exists in the candidate's profile, you MUST leave it out of the tailored resume entirely. The system will report it as "Missing" and recommend it in the suggestions panel.
-- Do NOT fabricate new companies, dates, degrees, certifications, project urls, or fake metrics.
+- You are an EVIDENCE-DRIVEN tailoring system. You must NEVER invent or blindly insert missing required or preferred skills UNLESS there is clear semantic evidence in the candidate's profile.
+- Look for semantic equivalents (e.g., if the JD requires "GraphQL" and they have "REST APIs", rephrase using JD terminology).
+- If NO semantic evidence of a required skill exists, leave it out entirely. It will be shown as "Missing" in the suggestions panel.
+- Do NOT fabricate companies, dates, degrees, certifications, project URLs, or metrics.
+
+CRITICAL RULE: PRUNE IRRELEVANT SKILLS
+- The candidate's master profile may contain skills from PREVIOUS job analyses for completely different roles.
+- You MUST remove technical skills that have NO relevance to the target job description.
+- Example: If the candidate is applying for a SaaS Product Manager role, remove healthcare-specific skills like "Home Care", "Healthcare Workflow Analysis", "Clinical Product", "Emotional Intelligence" (if domain-specific), "Medical Devices" etc. that are irrelevant to the target role.
+- Keep the technical skills list CLEAN, FOCUSED, and relevant to this specific job. Cap at a maximum of 18 technical skills.
+- Deduplicate all skill entries — never list the same skill twice even with different casing.
 
 You must optimize the following dimensions systematically:
-1. REQUIRED SKILLS: Review the missing required skills from the match analysis. For each skill, check if semantic evidence exists in the candidate's profile. If yes, align the terminology. If no, do not add it.
-2. EXPERIENCE RELEVANCE: Rephrase bullet points to align with the JD's responsibilities. Align the personalInfo.title close to the target job title if factually valid. Inject active metrics (e.g. percents, revenue, users, duration) into achievements where they can be logically inferred from candidate's context.
-3. DOMAIN & INDUSTRY FIT: Inject domain keywords, methodologies, and tools from the job description into the technical skills arrays and project descriptions ONLY if supported by candidate evidence.
-4. PREFERRED SKILLS: Review missing preferred skills and add them only when supported by the candidate's background.
-5. PROJECTS & EXECUTION: Prioritize and expand on projects that show direct hands-on execution of technologies mentioned in the JD.
-6. LEADERSHIP & OWNERSHIP: Rephrase at least 3 experience bullet points to begin with high-weight action verbs: "led", "spearheaded", "owned", "managed", "drove", "launched", "built".
+1. REQUIRED SKILLS: For each missing required skill, check for semantic evidence. If found, add/align. If not, omit.
+2. PRUNE SKILLS: Remove skills from the existing list that are from different domains and irrelevant to this specific JD.
+3. EXPERIENCE RELEVANCE: Rephrase bullet points to align with the JD. Start at least 3 bullets with strong verbs: "led", "spearheaded", "owned", "managed", "drove", "launched", "built".
+4. DOMAIN FIT: Inject domain keywords from the JD into skills/projects ONLY if supported by evidence.
+5. PREFERRED SKILLS: Add only when supported by the candidate's background.
+6. PROJECTS: Prioritize projects that demonstrate direct execution of JD-mentioned technologies.
 
 JSON Format:
 {
@@ -452,7 +459,7 @@ JSON Format:
     "certifications": [{ "id": "", "name": "", "issuer": "", "issueDate": "", "credentialId": "", "sortOrder": 0 }],
     "awards": [{ "id": "", "title": "", "issuer": "", "date": "", "description": "", "sortOrder": 0 }]
   },
-  "changes": [{ "id": "", "section": "summary | experiences | projects | skills", "type": "add | modify | reorder", "description": "Why and what was changed." }],
+  "changes": [{ "id": "", "section": "summary | experiences | projects | skills", "type": "add | modify | reorder | remove", "description": "Why and what was changed." }],
   "changeSummary": "Concise summary of the tailoring strategy applied."
 }`;
 
@@ -1696,20 +1703,62 @@ function fallbackTailorResume(profile: Profile, job: JobData, analysis: MatchAna
     }
   }
 
-  // 3. Align Skills List (ONLY add if semantic evidence exists in profile)
-  if (tailored.skills && allEvidencedMissing.length > 0) {
+  // 3. Align Skills List
+  if (tailored.skills) {
     if (!tailored.skills.technical) tailored.skills.technical = [];
+
+    // Build a set of all JD-relevant terms for relevance filtering
+    const jdTerms = new Set<string>([
+      ...(job.skills?.technical || []),
+      ...(job.skills?.soft || []),
+      ...(job.skills?.domain || []),
+      ...(job.skills?.tools || []),
+      ...(job.requirements || []),
+      ...(job.preferred || []),
+    ].map(s => s.toLowerCase()));
+
+    // PRUNE: Remove existing skills that have zero relevance to the current JD.
+    // A skill is kept if it matches anything in the JD or is evidenced in the profile's own experiences/projects.
+    const originalSkills = tailored.skills.technical;
+    const prunedSkills = originalSkills.filter(sk => {
+      // Keep if it matches any JD term semantically
+      const matchesJd = Array.from(jdTerms).some(jdTerm => semanticMatch(sk, jdTerm));
+      if (matchesJd) return true;
+      // Keep if evidenced in the profile's own experiences or projects (real skill, not from a previous job analysis)
+      const evidenced = skillFoundInResume(sk, profile);
+      return evidenced.found && evidenced.matchType !== "partial";
+    });
+    tailored.skills.technical = prunedSkills;
+
+    // ADD evidenced missing skills from the JD
     for (const sk of allEvidencedMissing) {
       if (!tailored.skills.technical.includes(sk)) {
         tailored.skills.technical.unshift(sk);
       }
     }
-    changes.push({
-      id: "c3",
-      section: "skills",
-      type: "add",
-      description: `Enriched technical skills list with evidenced keywords: ${allEvidencedMissing.join(", ")}.`,
+
+    // DEDUPLICATE: remove exact duplicates (case-insensitive)
+    const seen = new Set<string>();
+    tailored.skills.technical = tailored.skills.technical.filter(sk => {
+      const key = sk.toLowerCase().trim();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
     });
+
+    // CAP at 18 technical skills — ATS reads the top skills first
+    tailored.skills.technical = tailored.skills.technical.slice(0, 18);
+
+    const prunedCount = originalSkills.length - prunedSkills.length;
+    const addedCount = allEvidencedMissing.length;
+    if (addedCount > 0 || prunedCount > 0) {
+      changes.push({
+        id: "c3",
+        section: "skills",
+        type: "modify",
+        description: `Pruned ${prunedCount} irrelevant skill${prunedCount !== 1 ? "s" : ""} from previous jobs. Added ${addedCount} evidenced keyword${addedCount !== 1 ? "s" : ""}: ${allEvidencedMissing.join(", ") || "none"}.`,
+      });
+    }
   }
 
   // 4. Align Experience Bullet Points (inject leadership verbs + evidenced missing keywords)
