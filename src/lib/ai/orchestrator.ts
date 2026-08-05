@@ -449,8 +449,11 @@ You must optimize the following dimensions systematically:
 5. PREFERRED SKILLS: Add only when supported by the candidate's background.
 6. PROJECTS: Prioritize projects that demonstrate direct execution of JD-mentioned technologies.
 CRITICAL CHANGELOG RULE:
-- For any change in the "changes" array, the "description" field must be highly concise and readable. 
-- If you are removing or modifying technical skills, do NOT list every single removed skill if there are more than 5. Summarize them concisely (e.g., "Removed 15 irrelevant skills from previous jobs, including Home Care and CPG to keep the list clean" instead of dump listing 40+ skills).
+- For any change in the "changes" array, the "description" field must be highly professional, clean, and commercial SaaS-ready.
+- NEVER use internal-sounding phrases like "previous jobs", "previous analyses", "old runs", "from database", or list specific off-topic skills that are being removed (such as "Home Care", "CPG", "Medical Devices", etc.).
+- When skills are pruned or added, use clean, generic, and professional summaries.
+  * Correct skill modification/removal description: "Pruned technical skills list to focus strictly on relevant competencies for this position." or "Optimized technical skills list to align with target role requirements."
+  * NEVER output: "Removed 15 irrelevant skills from previous jobs, including Home Care and CPG..."
 
 JSON Format:
 {
@@ -1773,15 +1776,15 @@ function fallbackTailorResume(profile: Profile, job: JobData, analysis: MatchAna
 
     // CAP at 18 technical skills — ATS reads the top skills first
     tailored.skills.technical = tailored.skills.technical.slice(0, 18);
-
     const prunedCount = originalSkills.length - prunedSkills.length;
     const addedCount = allEvidencedMissing.length;
+
     if (addedCount > 0 || prunedCount > 0) {
       changes.push({
         id: "c3",
         section: "skills",
         type: "modify",
-        description: `Pruned ${prunedCount} irrelevant skill${prunedCount !== 1 ? "s" : ""} from previous jobs. Added ${addedCount} evidenced keyword${addedCount !== 1 ? "s" : ""}: ${allEvidencedMissing.join(", ") || "none"}.`,
+        description: `Optimized technical skills list to align with target role requirements${allEvidencedMissing.length > 0 ? `, incorporating evidenced competencies: ${allEvidencedMissing.join(", ")}` : ""}.`,
       });
     }
   }
