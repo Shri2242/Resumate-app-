@@ -448,6 +448,9 @@ You must optimize the following dimensions systematically:
 4. DOMAIN FIT: Inject domain keywords from the JD into skills/projects ONLY if supported by evidence.
 5. PREFERRED SKILLS: Add only when supported by the candidate's background.
 6. PROJECTS: Prioritize projects that demonstrate direct execution of JD-mentioned technologies.
+CRITICAL CHANGELOG RULE:
+- For any change in the "changes" array, the "description" field must be highly concise and readable. 
+- If you are removing or modifying technical skills, do NOT list every single removed skill if there are more than 5. Summarize them concisely (e.g., "Removed 15 irrelevant skills from previous jobs, including Home Care and CPG to keep the list clean" instead of dump listing 40+ skills).
 
 JSON Format:
 {

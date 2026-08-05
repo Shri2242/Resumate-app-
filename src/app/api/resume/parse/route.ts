@@ -146,10 +146,6 @@ export const POST = withAuth(async (user, req) => {
     ...EMPTY_PERSONAL_INFO,
     ...(profile.personalInfo ?? {}),
   };
-  const existingSkills: Skills = {
-    ...EMPTY_SKILLS,
-    ...(profile.skills ?? {}),
-  };
 
   const personalInfo: PersonalInfo = {
     name: parsed.personalInfo.name || existingPersonal.name,
@@ -161,10 +157,10 @@ export const POST = withAuth(async (user, req) => {
     title: parsed.personalInfo.title || existingPersonal.title,
   };
   const skills: Skills = {
-    technical: mergeUnique(existingSkills.technical, parsed.skills.technical),
-    soft: mergeUnique(existingSkills.soft, parsed.skills.soft),
-    languages: mergeUnique(existingSkills.languages, parsed.skills.languages),
-    tools: mergeUnique(existingSkills.tools, parsed.skills.tools),
+    technical: parsed.skills.technical || [],
+    soft: parsed.skills.soft || [],
+    languages: parsed.skills.languages || [],
+    tools: parsed.skills.tools || [],
   };
 
   await db.$transaction(async (tx) => {
