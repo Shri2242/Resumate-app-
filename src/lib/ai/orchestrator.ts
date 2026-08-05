@@ -245,7 +245,8 @@ const EXTRACT_SYSTEM = `You are a job description analyst. Extract structured da
 Rules:
 - Extract the job title, company, location, job type, and experience level.
 - Categorize the description into requirements, preferred, responsibilities, benefits arrays (short bullet strings).
-- Extract and categorize skills into technical, soft, domain, tools. Normalize names (e.g. "JS" -> "JavaScript").
+- Extract and categorize skills into technical, soft, domain, tools.
+- CRITICAL: The "skills" arrays must ONLY contain clean, concise skill names / keywords (1-3 words max, e.g. "SQL", "A/B Testing", "Agile", "TypeScript", "Jira"). They MUST NOT contain full sentences, requirement clauses, or eligibility statements (e.g., do NOT extract "Bachelor's degree in CS", "2-3 years SaaS experience", "Ability to present information" as skills). Put those sentences under "requirements" or "preferred" instead.
 - If a field is missing, use "" or empty arrays. Never invent.
 Return ONLY JSON with this exact shape:
 {
@@ -306,11 +307,12 @@ CRITICAL RULES — NEVER VIOLATE:
 1. NEVER penalize a candidate for missing PREFERRED or OPTIONAL / NICE-TO-HAVE skills. Only REQUIRED gaps reduce the score.
 2. NEVER mark a skill as matched unless you found actual resume text supporting it. "The candidate might know X" is not evidence.
 3. NEVER use simple substring matching. Use semantic equivalence (synonyms, domain mappings, context).
-4. EVIDENCE REQUIREMENT: Every EvidenceSkill must quote specific bullet text or section where you found the evidence (foundIn field).
-5. CONSISTENCY REQUIREMENT: The overall score must equal the weighted sum: overall = sum(weight_i × rawScore_i). Round to nearest integer.
-6. ExpectedImprovement.currentScore must equal overall.
-7. ANTI-HALLUCINATION: If you are unsure whether a skill is present, mark it as MISSING. False negatives are preferable to false positives.
-8. PERSONALIZATION: Improvement suggestions must reference specific existing experience from the resume, not generic advice.
+4. CONCISE KEYWORDS ONLY: The arrays "matchedKeywords", "missingKeywords", "missingCritical", and "missingPreferred" must ONLY contain concise, clean skill names / keywords (1-3 words max, e.g. "SQL", "A/B Testing", "Agile"). They MUST NOT contain full sentences, requirement clauses, eligibility statements, or descriptive text.
+5. EVIDENCE REQUIREMENT: Every EvidenceSkill must quote specific bullet text or section where you found the evidence (foundIn field).
+6. CONSISTENCY REQUIREMENT: The overall score must equal the weighted sum: overall = sum(weight_i × rawScore_i). Round to nearest integer.
+7. ExpectedImprovement.currentScore must equal overall.
+8. ANTI-HALLUCINATION: If you are unsure whether a skill is present, mark it as MISSING. False negatives are preferable to false positives.
+9. PERSONALIZATION: Improvement suggestions must reference specific existing experience from the resume, not generic advice.
 
 WEIGHT ASSIGNMENT (use these exact weights that sum to 1.0):
 - Required Skills Match: 0.30
@@ -1034,6 +1036,26 @@ function escapeRegex(s: string): string {
 }
 
 /**
+ * Heuristic helper to check if a requirement string is a concise skill/keyword
+ * rather than a full sentence statement (e.g. eligibility or responsibility statement).
+ */
+export function isSkillKeyword(text: string): boolean {
+  const trimmed = text.trim();
+  if (!trimmed || trimmed.length < 2) return false;
+  
+  // A clean skill keyword is typically 1 to 4 words.
+  // Full requirements sentences will exceed this.
+  const words = trimmed.split(/\s+/).filter(Boolean);
+  if (words.length > 4) return false;
+
+  // Filter out typical qualification/eligibility requirement verbs/prepositions/nouns.
+  const statementPatterns = /\b(degree|years|experience|preferably|ability\s+to|responsible\s+for|must\s+have|proven\s+track|strong\s+analytical|working\s+knowledge|excellent\s+written|verbal\s+communication)\b/i;
+  if (statementPatterns.test(trimmed)) return false;
+
+  return true;
+}
+
+/**
  * Extract required vs preferred vs optional skill lists from a JobData.
  * Uses signal words from the job description strings.
  */
@@ -1050,10 +1072,10 @@ function extractRequiredPreferredOptional(job: JobData): {
   const preferred: string[] = [];
   const optional: string[] = [];
 
-  // job.requirements → check each item for signal words; default to required
+  // job.requirements → check each item for signal words; filter statements to keep clean keywords
   for (const req of job.requirements || []) {
     const text = req.trim();
-    if (!text || text.length < 2) continue;
+    if (!text || text.length < 2 || !isSkillKeyword(text)) continue;
     if (preferredSignals.test(text)) preferred.push(text);
     else if (optionalSignals.test(text)) optional.push(text);
     else required.push(text);
@@ -1062,7 +1084,7 @@ function extractRequiredPreferredOptional(job: JobData): {
   // job.preferred → treat all as preferred (and sub-classify by optional signals)
   for (const pref of job.preferred || []) {
     const text = pref.trim();
-    if (!text || text.length < 2) continue;
+    if (!text || text.length < 2 || !isSkillKeyword(text)) continue;
     if (optionalSignals.test(text)) optional.push(text);
     else preferred.push(text);
   }

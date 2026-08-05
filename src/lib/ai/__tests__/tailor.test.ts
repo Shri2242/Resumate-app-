@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { tailorResume } from "../orchestrator";
+import { tailorResume, isSkillKeyword } from "../orchestrator";
 import type { Profile, JobData, MatchAnalysis } from "@/types";
 
 const baseProfile: Profile = {
@@ -240,4 +240,26 @@ describe("Resume Tailoring Engine (Semantic Evidence Driven)", () => {
     expect(tailored.skills.technical).toContain("Release Planning");
   });
 
+});
+
+describe("Concise Skill Keyword vs Statement Classification Heuristics", () => {
+  it("should classify concise tools and skill terms as true", () => {
+    expect(isSkillKeyword("SQL")).toBe(true);
+    expect(isSkillKeyword("A/B Testing")).toBe(true);
+    expect(isSkillKeyword("Product Management")).toBe(true);
+    expect(isSkillKeyword("TypeScript")).toBe(true);
+    expect(isSkillKeyword("React")).toBe(true);
+  });
+
+  it("should identify and filter out requirement sentences, degrees, and tenure statements", () => {
+    // Word count exceeds limit (> 4 words)
+    expect(isSkillKeyword("Bachelor's degree in Computer Science or Business")).toBe(false);
+    expect(isSkillKeyword("2-3 years product experience, preferably in SaaS")).toBe(false);
+    
+    // Contains qualification/statement-like verbs/nouns
+    expect(isSkillKeyword("proven track record")).toBe(false);
+    expect(isSkillKeyword("ability to present information")).toBe(false);
+    expect(isSkillKeyword("excellent written and verbal communication")).toBe(false);
+    expect(isSkillKeyword("must have years of experience")).toBe(false);
+  });
 });
