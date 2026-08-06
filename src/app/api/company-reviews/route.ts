@@ -93,6 +93,12 @@ CRITICAL: Return ONLY valid JSON, no markdown, no prose outside JSON.`;
     const prompt = `Generate a comprehensive recruiter-grade company intelligence profile for "${companyName}".
 
 The target user is querying from ${regionText} (Country Code: ${countryCode}).
+
+STRICT LAWS FOR DATA GENERATION:
+1. DO NOT copy the template's example values (such as 4.2 rating, 2847 reviews, 78% recommend, 85% approval, "Yes" shouldApply recommendation, or the exact copy/text of employee reviews). You MUST generate realistic ratings, review counts, pros, cons, and verdicts specific to "${companyName}".
+2. All descriptions, engineering culture reviews, and pros/cons must be custom-written to reflect the actual business and work environment of "${companyName}". Do not use placeholder sentences.
+3. Keep salary ranges relevant to ${regionText} in ${currencyCode} as specified below.
+
 STRICT RULE FOR SALARY RANGES:
 - Generate salary ranges that are representative of the local tech industry in ${regionText}.
 - Use ${currencyCode} as the currency for all salary ranges.
