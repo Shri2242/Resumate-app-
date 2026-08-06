@@ -12,6 +12,20 @@ let coverLetterResult = null;
 
 // ---- Init ----
 
+function resetAnalysisUI() {
+  document.getElementById("analysis-results")?.classList.add("hidden");
+  const analyzeBtn = document.getElementById("analyze-btn");
+  if (analyzeBtn) {
+    analyzeBtn.textContent = "Analyze Match";
+    analyzeBtn.disabled = false;
+  }
+  document.getElementById("company-reviews-section")?.classList.add("hidden");
+  document.getElementById("company-intelligence-section")?.classList.add("hidden");
+  analysisResult = null;
+  tailorResult = null;
+  coverLetterResult = null;
+}
+
 async function init() {
   // Setup buttons FIRST so they always work, even if network calls fail
   setupButtons();
@@ -25,6 +39,29 @@ async function init() {
 
     // Check current tab for job
     await checkCurrentTab();
+
+    // Listen for tab switching to dynamically update context
+    chrome.tabs.onActivated.addListener(async () => {
+      try {
+        await checkCurrentTab();
+      } catch (e) {
+        console.error("Tab switch error:", e);
+      }
+    });
+
+    // Listen for navigation inside the active tab
+    chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
+      if (changeInfo.status === "complete") {
+        try {
+          const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+          if (activeTab && activeTab.id === tabId) {
+            await checkCurrentTab();
+          }
+        } catch (e) {
+          console.error("Tab update error:", e);
+        }
+      }
+    });
   } catch (err) {
     console.warn("[init] Initialization error (buttons still active):", err);
   }
@@ -43,6 +80,7 @@ function showSection(id) {
 // ---- Check current tab ----
 
 async function checkCurrentTab() {
+  resetAnalysisUI();
   try {
     const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
     if (!tab || !tab.url) {
@@ -82,6 +120,7 @@ async function checkCurrentTab() {
       }
     );
   } catch {
+    resetAnalysisUI();
     currentJob = {
       jobTitle: "Software Engineer",
       company: "Stripe",
