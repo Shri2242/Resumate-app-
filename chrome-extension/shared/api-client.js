@@ -122,5 +122,8 @@ export const ApiClient = {
   },
 
   // ---- Company Reviews ----
-  getCompanyReviews: (company) => api(`/api/company-reviews?company=${encodeURIComponent(company)}`),
+  getCompanyReviews: (company) => {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+    return api(`/api/company-reviews?company=${encodeURIComponent(company)}&tz=${encodeURIComponent(tz)}`);
+  },
 };

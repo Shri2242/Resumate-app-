@@ -15,6 +15,8 @@ export async function OPTIONS() {
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const company = searchParams.get("company");
+  const countryQuery = searchParams.get("country");
+  const timezoneQuery = searchParams.get("tz") || "";
 
   if (!company || !company.trim()) {
     return NextResponse.json(
@@ -25,6 +27,64 @@ export async function GET(req: NextRequest) {
 
   const companyName = company.trim();
 
+  // Resolve country code from query parameters, Vercel headers, timezone, or Accept-Language headers
+  const vercelCountry = req.headers.get("x-vercel-ip-country") || "";
+  const acceptLang = req.headers.get("accept-language") || "";
+  
+  let countryCode = "US";
+  if (countryQuery) {
+    countryCode = countryQuery.toUpperCase();
+  } else if (vercelCountry) {
+    countryCode = vercelCountry.toUpperCase();
+  } else if (timezoneQuery.toLowerCase().includes("kolkata") || timezoneQuery.toLowerCase().includes("calcutta")) {
+    countryCode = "IN";
+  } else if (acceptLang.toLowerCase().includes("-in") || acceptLang.toLowerCase().includes("in-")) {
+    countryCode = "IN";
+  }
+
+  // Set local currency and dynamic scale expectations
+  let regionText = "the United States";
+  let currencyCode = "USD";
+  let minSwe = 120000;
+  let maxSwe = 160000;
+  let minPm = 140000;
+  let maxPm = 190000;
+  let minDa = 85000;
+  let maxDa = 110000;
+  let salaryScalePrompt = "Generate typical tech salaries in USD for the US market (e.g. 100000 to 180000 USD annually).";
+
+  if (countryCode === "IN") {
+    regionText = "India";
+    currencyCode = "INR";
+    minSwe = 1200000;  // 12 Lakhs
+    maxSwe = 1800000;  // 18 Lakhs
+    minPm = 1500000;   // 15 Lakhs
+    maxPm = 2500000;   // 25 Lakhs
+    minDa = 800000;    // 8 Lakhs
+    maxDa = 1300000;   // 13 Lakhs
+    salaryScalePrompt = "Generate typical tech industry salaries in India in INR (Indian Rupees) annually. Scale these realistically (e.g., 8,00,000 to 35,00,000 INR annually depending on experience level and company profile). Do NOT output USD values.";
+  } else if (countryCode === "GB" || countryCode === "UK") {
+    regionText = "the United Kingdom";
+    currencyCode = "GBP";
+    minSwe = 60000;
+    maxSwe = 90000;
+    minPm = 70000;
+    maxPm = 110000;
+    minDa = 40000;
+    maxDa = 55000;
+    salaryScalePrompt = "Generate typical UK tech salaries in GBP (Pounds) annually (e.g. 45000 to 95000 GBP annually).";
+  } else if (countryCode === "CA") {
+    regionText = "Canada";
+    currencyCode = "CAD";
+    minSwe = 90000;
+    maxSwe = 130000;
+    minPm = 100000;
+    maxPm = 150000;
+    minDa = 60000;
+    maxDa = 85000;
+    salaryScalePrompt = "Generate typical Canadian tech salaries in CAD (Canadian Dollars) annually (e.g. 80000 to 140000 CAD annually).";
+  }
+
   try {
     const system = `You are a senior corporate intelligence analyst with access to aggregated data from Glassdoor, AmbitionBox, LinkedIn, Levels.fyi, and Indeed. 
 Produce a realistic, detailed, high-fidelity company intelligence profile.
@@ -32,9 +92,16 @@ CRITICAL: Return ONLY valid JSON, no markdown, no prose outside JSON.`;
 
     const prompt = `Generate a comprehensive recruiter-grade company intelligence profile for "${companyName}".
 
+The target user is querying from ${regionText} (Country Code: ${countryCode}).
+STRICT RULE FOR SALARY RANGES:
+- Generate salary ranges that are representative of the local tech industry in ${regionText}.
+- Use ${currencyCode} as the currency for all salary ranges.
+- ${salaryScalePrompt}
+- Keep the basis as "annually" for all salaries.
+
 The data must be realistic and specific to "${companyName}". If it is a well-known company, use accurate public facts. If less known, generate plausible estimates.
 
-Return ONLY valid JSON exactly matching this schema:
+Return ONLY valid JSON exactly matching this schema (with values adjusted for ${companyName} and formatted for ${regionText} in ${currencyCode}):
 {
   "overallRating": 4.2,
   "totalReviews": 2847,
@@ -55,9 +122,9 @@ Return ONLY valid JSON exactly matching this schema:
     "careerGrowth": 4.2
   },
   "salaryRanges": [
-    { "role": "Software Engineer", "level": "Mid", "min": 120000, "max": 160000, "currency": "USD", "basis": "annually" },
-    { "role": "Product Manager", "level": "Senior", "min": 140000, "max": 190000, "currency": "USD", "basis": "annually" },
-    { "role": "Data Analyst", "level": "Entry", "min": 85000, "max": 110000, "currency": "USD", "basis": "annually" }
+    { "role": "Software Engineer", "level": "Mid", "min": ${minSwe}, "max": ${maxSwe}, "currency": "${currencyCode}", "basis": "annually" },
+    { "role": "Product Manager", "level": "Senior", "min": ${minPm}, "max": ${maxPm}, "currency": "${currencyCode}", "basis": "annually" },
+    { "role": "Data Analyst", "level": "Entry", "min": ${minDa}, "max": ${maxDa}, "currency": "${currencyCode}", "basis": "annually" }
   ],
   "interviewDifficulty": "Moderate",
   "interviewDifficultyScore": 3.2,
