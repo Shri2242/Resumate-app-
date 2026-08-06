@@ -15,6 +15,7 @@
         <h1>Resumate</h1>
       </div>
       <div class="header-actions">
+        <button id="sync-tab-btn" class="icon-btn" title="Sync with active tab">🔄</button>
         <button id="help-btn" class="icon-btn" title="Help">?</button>
         <button id="settings-btn" class="icon-btn" title="Settings">⚙</button>
       </div>
@@ -24,6 +25,12 @@
     <div class="status-bar" id="status-bar">
       <span class="status-dot" id="status-dot"></span>
       <span id="status-text">Checking page…</span>
+    </div>
+
+    <!-- Sync banner -->
+    <div id="sync-banner" class="sync-banner hidden">
+      <span>New job page detected on tab.</span>
+      <button id="sync-now-btn" class="btn-sync">Sync Panel</button>
     </div>
 
     <!-- Auth gate -->

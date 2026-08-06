@@ -43,7 +43,7 @@ async function init() {
     // Listen for tab switching to dynamically update context
     chrome.tabs.onActivated.addListener(async () => {
       try {
-        await checkCurrentTab();
+        await handleTabChange(false);
       } catch (e) {
         console.error("Tab switch error:", e);
       }
@@ -55,7 +55,7 @@ async function init() {
         try {
           const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
           if (activeTab && activeTab.id === tabId) {
-            await checkCurrentTab();
+            await handleTabChange(false);
           }
         } catch (e) {
           console.error("Tab update error:", e);
@@ -64,6 +64,57 @@ async function init() {
     });
   } catch (err) {
     console.warn("[init] Initialization error (buttons still active):", err);
+  }
+}
+
+// ---- Tab sync & locking system ----
+
+async function handleTabChange(forced = false) {
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    if (!tab || !tab.url) {
+      document.getElementById("sync-banner")?.classList.add("hidden");
+      return;
+    }
+
+    // Skip Chrome internal URLs
+    if (tab.url.startsWith("chrome://") || tab.url.startsWith("chrome-extension://") || tab.url.startsWith("about:")) {
+      document.getElementById("sync-banner")?.classList.add("hidden");
+      return;
+    }
+
+    // If forced or no active analysis exists, sync immediately
+    if (forced || !analysisResult) {
+      document.getElementById("sync-banner")?.classList.add("hidden");
+      await checkCurrentTab(tab);
+      return;
+    }
+
+    // If we have an active analysis, lock and do NOT auto-switch
+    if (tab.url === currentJob?.url) {
+      document.getElementById("sync-banner")?.classList.add("hidden");
+      return;
+    }
+
+    // Check if the new active tab is a job page to determine if we show the sync banner
+    chrome.runtime.sendMessage(
+      { type: MESSAGES.EXTRACT_JOB, url: tab.url },
+      (response) => {
+        const syncBanner = document.getElementById("sync-banner");
+        if (chrome.runtime.lastError || !response || !response.ok) {
+          syncBanner?.classList.add("hidden");
+          return;
+        }
+        const job = response.jobData;
+        if (job && job.detected && job.description && job.description.length > 50) {
+          syncBanner?.classList.remove("hidden");
+        } else {
+          syncBanner?.classList.add("hidden");
+        }
+      }
+    );
+  } catch (err) {
+    console.error("[handleTabChange] Error:", err);
   }
 }
 
@@ -79,11 +130,11 @@ function showSection(id) {
 
 // ---- Check current tab ----
 
-async function checkCurrentTab() {
+async function checkCurrentTab(tab = null) {
   resetAnalysisUI();
   try {
-    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-    if (!tab || !tab.url) {
+    const activeTab = tab || (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
+    if (!activeTab || !activeTab.url) {
       updateStatus("inactive", "No active page");
       showSection("no-job");
       return;
@@ -91,7 +142,7 @@ async function checkCurrentTab() {
 
     // Ask service worker to extract job from this page
     chrome.runtime.sendMessage(
-      { type: MESSAGES.EXTRACT_JOB, url: tab.url },
+      { type: MESSAGES.EXTRACT_JOB, url: activeTab.url },
       (response) => {
         if (chrome.runtime.lastError || !response || !response.ok) {
           updateStatus("inactive", "Cannot read this page");
@@ -927,6 +978,10 @@ function setupButtons() {
   addListener("cl-copy", "click", copyCoverLetter);
   addListener("cl-download", "click", downloadCoverLetter);
   addListener("cl-text", "input", updateWordCount);
+
+  // Sync Active Tab
+  addListener("sync-tab-btn", "click", () => handleTabChange(true));
+  addListener("sync-now-btn", "click", () => handleTabChange(true));
 
   // Help & settings
   addListener("help-btn", "click", () => {
