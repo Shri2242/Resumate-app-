@@ -9,6 +9,7 @@ let currentJob = null;
 let analysisResult = null;
 let tailorResult = null;
 let coverLetterResult = null;
+let analysisInProgress = false;
 
 // ---- Init ----
 
@@ -70,6 +71,9 @@ async function init() {
 // ---- Tab sync & locking system ----
 
 async function handleTabChange(forced = false) {
+  if (analysisInProgress) {
+    return;
+  }
   try {
     const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
     if (!tab || !tab.url) {
@@ -208,6 +212,7 @@ async function handleAnalyze() {
     return;
   }
 
+  analysisInProgress = true;
   showLoading("Extracting job requirements…");
   document.getElementById("analyze-btn").disabled = true;
 
@@ -239,6 +244,7 @@ async function handleAnalyze() {
   } catch (err) {
     alert(err.message || "Analysis failed. Make sure you're logged in.");
   } finally {
+    analysisInProgress = false;
     hideLoading();
     document.getElementById("analyze-btn").disabled = false;
   }
