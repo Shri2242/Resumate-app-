@@ -12,6 +12,38 @@ export async function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
 }
 
+async function fetchGoogleSearchSnippets(company: string): Promise<string> {
+  const apiKey = process.env.GOOGLE_SEARCH_API_KEY;
+  const cx = process.env.GOOGLE_SEARCH_CX;
+
+  if (!apiKey || !cx) {
+    console.warn("[fetchGoogleSearchSnippets] Missing search credentials. Skipping Google Search.");
+    return "";
+  }
+
+  const query = `"${company}" company overview ratings reviews Glassdoor AmbitionBox`;
+  const url = `https://www.googleapis.com/customsearch/v1?key=${apiKey}&cx=${cx}&q=${encodeURIComponent(query)}`;
+
+  try {
+    const res = await fetch(url);
+    if (!res.ok) {
+      console.warn(`[fetchGoogleSearchSnippets] Custom Search returned status ${res.status}`);
+      return "";
+    }
+    const data = await res.json();
+    const items = data.items || [];
+    const snippets = items
+      .slice(0, 5)
+      .map((item: any, idx: number) => `[Result ${idx + 1}] Title: ${item.title}\nLink: ${item.link}\nSnippet: ${item.snippet}`)
+      .join("\n\n");
+    return snippets;
+  } catch (error) {
+    console.error("[fetchGoogleSearchSnippets] Error during fetch:", error);
+    return "";
+  }
+}
+
+
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const company = searchParams.get("company");
@@ -86,6 +118,8 @@ export async function GET(req: NextRequest) {
   }
 
   try {
+    const searchSnippets = await fetchGoogleSearchSnippets(companyName);
+
     const system = `You are a senior corporate intelligence analyst with access to aggregated data from Glassdoor, AmbitionBox, LinkedIn, Levels.fyi, and Indeed. 
 Produce a realistic, detailed, high-fidelity company intelligence profile.
 CRITICAL: Return ONLY valid JSON, no markdown, no prose outside JSON.`;
@@ -94,10 +128,18 @@ CRITICAL: Return ONLY valid JSON, no markdown, no prose outside JSON.`;
 
 The target user is querying from ${regionText} (Country Code: ${countryCode}).
 
+We ran a Google Search query for "${companyName}" reviews and retrieved the following live web search snippets:
+---
+${searchSnippets || "No search results returned."}
+---
+
 STRICT LAWS FOR DATA GENERATION:
-1. DO NOT copy the template's example values (such as 4.2 rating, 2847 reviews, 78% recommend, 85% approval, "Yes" shouldApply recommendation, or the exact copy/text of employee reviews). You MUST generate realistic ratings, review counts, pros, cons, and verdicts specific to "${companyName}".
-2. All descriptions, engineering culture reviews, and pros/cons must be custom-written to reflect the actual business and work environment of "${companyName}". Do not use placeholder sentences.
-3. Keep salary ranges relevant to ${regionText} in ${currencyCode} as specified below.
+1. USE THE GOOGLE SEARCH SNIPPETS ABOVE to ground your ratings, review counts, and company details in reality.
+   - For example, if the search snippets indicate "${companyName}" is a small startup with only 5 reviews (or no Glassdoor reviews found at all), set "totalReviews" to the actual count (e.g. 5, or 0 if none exist). DO NOT invent 1000+ reviews.
+   - If no reviews are found in search snippets, set "totalReviews" to 0 or null, set "confidence" to "Low", and write an honest summary explaining that it is a startup with sparse public employee review data.
+2. DO NOT copy the template's example values (such as 4.2 rating, 2847 reviews, 78% recommend, 85% approval, "Yes" shouldApply recommendation, or the exact copy/text of employee reviews). You MUST generate realistic ratings, review counts, pros, cons, and verdicts specific to "${companyName}".
+3. All descriptions, engineering culture reviews, and pros/cons must be custom-written to reflect the actual business and work environment of "${companyName}". Do not use placeholder sentences.
+4. Keep salary ranges relevant to ${regionText} in ${currencyCode} as specified below.
 
 STRICT RULE FOR SALARY RANGES:
 - Generate salary ranges that are representative of the local tech industry in ${regionText}.
