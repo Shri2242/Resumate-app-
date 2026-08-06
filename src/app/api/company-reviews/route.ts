@@ -21,7 +21,7 @@ async function fetchGoogleSearchSnippets(company: string): Promise<string> {
     return "";
   }
 
-  const query = `"${company}" company overview ratings reviews Glassdoor AmbitionBox`;
+  const query = `${company} reviews site:glassdoor.com OR site:ambitionbox.com OR site:indeed.com`;
   const url = `https://www.googleapis.com/customsearch/v1?key=${apiKey}&cx=${cx}&q=${encodeURIComponent(query)}`;
 
   try {
@@ -128,18 +128,28 @@ CRITICAL: Return ONLY valid JSON, no markdown, no prose outside JSON.`;
 
 The target user is querying from ${regionText} (Country Code: ${countryCode}).
 
-We ran a Google Search query for "${companyName}" reviews and retrieved the following live web search snippets:
+${searchSnippets ? `We ran a Google Search query for "${companyName}" reviews and retrieved the following live web search snippets:
 ---
-${searchSnippets || "No search results returned."}
+${searchSnippets}
 ---
 
 STRICT LAWS FOR DATA GENERATION:
 1. USE THE GOOGLE SEARCH SNIPPETS ABOVE to ground your ratings, review counts, and company details in reality.
    - For example, if the search snippets indicate "${companyName}" is a small startup with only 5 reviews (or no Glassdoor reviews found at all), set "totalReviews" to the actual count (e.g. 5, or 0 if none exist). DO NOT invent 1000+ reviews.
+   - If search snippets show it is a large company with hundreds or thousands of reviews, output that correct scale.
    - If no reviews are found in search snippets, set "totalReviews" to 0 or null, set "confidence" to "Low", and write an honest summary explaining that it is a startup with sparse public employee review data.
 2. DO NOT copy the template's example values (such as 4.2 rating, 2847 reviews, 78% recommend, 85% approval, "Yes" shouldApply recommendation, or the exact copy/text of employee reviews). You MUST generate realistic ratings, review counts, pros, cons, and verdicts specific to "${companyName}".
 3. All descriptions, engineering culture reviews, and pros/cons must be custom-written to reflect the actual business and work environment of "${companyName}". Do not use placeholder sentences.
-4. Keep salary ranges relevant to ${regionText} in ${currencyCode} as specified below.
+4. Keep salary ranges relevant to ${regionText} in ${currencyCode} as specified below.` 
+: `Note: Live search results were not available for this query.
+Please generate realistic estimates based on your training weights/knowledge for "${companyName}".
+
+STRICT LAWS FOR DATA GENERATION:
+1. If "${companyName}" is a well-known, established mid-size or large company (e.g., JUSPAY, Stripe, Google), estimate its rating, reviews count, and employee sentiment realistically based on its public profile (do NOT default to 0 reviews!).
+   - Only default to 0 reviews and Low confidence if you know it is a very small, niche, or newly founded startup with sparse public data.
+2. DO NOT copy the template's example values (such as 4.2 rating, 2847 reviews, 78% recommend, 85% approval, "Yes" shouldApply recommendation, or the exact copy/text of employee reviews). You MUST generate realistic ratings, review counts, pros, cons, and verdicts specific to "${companyName}".
+3. All descriptions, engineering culture reviews, and pros/cons must be custom-written to reflect the actual business and work environment of "${companyName}". Do not use placeholder sentences.
+4. Keep salary ranges relevant to ${regionText} in ${currencyCode} as specified below.`}
 
 STRICT RULE FOR SALARY RANGES:
 - Generate salary ranges that are representative of the local tech industry in ${regionText}.
