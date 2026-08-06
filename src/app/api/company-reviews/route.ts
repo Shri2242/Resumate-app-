@@ -260,6 +260,49 @@ interface CompanyReviewData {
 
 // ---- Sanitize / normalize ----
 
+function resolveTargetLink(url: string | undefined, company: string, provider: "glassdoor" | "ambitionbox" | "linkedin" | "website" | "careers"): string {
+  const cleanCompany = company.trim();
+  const slug = cleanCompany.toLowerCase().replace(/[^a-z0-9]/g, "");
+  
+  const placeholders = [
+    "https://www.glassdoor.com",
+    "https://www.glassdoor.com/",
+    "https://glassdoor.com",
+    "https://glassdoor.com/",
+    "https://www.ambitionbox.com",
+    "https://www.ambitionbox.com/",
+    "https://ambitionbox.com",
+    "https://ambitionbox.com/",
+    "https://www.linkedin.com",
+    "https://www.linkedin.com/",
+    "https://linkedin.com",
+    "https://linkedin.com/",
+    "https://www.google.com",
+    "https://www.google.com/",
+    "https://google.com",
+    "https://google.com/",
+  ];
+
+  if (!url || placeholders.includes(url.trim().toLowerCase())) {
+    switch (provider) {
+      case "glassdoor":
+        return `https://www.glassdoor.com/Search/results.htm?keyword=${encodeURIComponent(cleanCompany)}`;
+      case "ambitionbox":
+        return `https://www.ambitionbox.com/search?q=${encodeURIComponent(cleanCompany)}`;
+      case "linkedin":
+        return `https://www.linkedin.com/company/${encodeURIComponent(slug)}`;
+      case "website":
+        return `https://${slug}.com`;
+      case "careers":
+        return `https://${slug}.com/careers`;
+      default:
+        return url || "";
+    }
+  }
+
+  return url;
+}
+
 function sanitizeReviewData(data: CompanyReviewData, company: string): CompanyReviewData {
   const rating = data.overallRating ?? data.rating ?? 4.0;
   return {
@@ -292,11 +335,11 @@ function sanitizeReviewData(data: CompanyReviewData, company: string): CompanyRe
     headquarters: data.headquarters ?? "",
     sources: data.sources ?? ["Glassdoor", "Indeed"],
     links: {
-      glassdoor: data.links?.glassdoor ?? `https://www.glassdoor.com/Search/results.htm?keyword=${encodeURIComponent(company)}`,
-      ambitionbox: data.links?.ambitionbox ?? `https://www.ambitionbox.com/search?q=${encodeURIComponent(company)}`,
-      linkedin: data.links?.linkedin ?? `https://www.linkedin.com/company/${encodeURIComponent(company.toLowerCase().replace(/\s+/g, "-"))}`,
-      website: data.links?.website ?? "https://www.google.com",
-      careers: data.links?.careers ?? "https://www.google.com",
+      glassdoor: resolveTargetLink(data.links?.glassdoor, company, "glassdoor"),
+      ambitionbox: resolveTargetLink(data.links?.ambitionbox, company, "ambitionbox"),
+      linkedin: resolveTargetLink(data.links?.linkedin, company, "linkedin"),
+      website: resolveTargetLink(data.links?.website, company, "website"),
+      careers: resolveTargetLink(data.links?.careers, company, "careers"),
     },
     // Keep backward-compat fields
     rating: Math.round(rating * 10) / 10,
@@ -366,11 +409,11 @@ function getFallbackData(company: string): CompanyReviewData {
     headquarters: "",
     sources: ["Glassdoor", "Indeed", "AmbitionBox"],
     links: {
-      glassdoor: `https://www.glassdoor.com/Search/results.htm?keyword=${encodeURIComponent(company)}`,
-      ambitionbox: `https://www.ambitionbox.com/search?q=${encodeURIComponent(company)}`,
-      linkedin: `https://www.linkedin.com/company/${encodeURIComponent(company.toLowerCase().replace(/\s+/g, "-"))}`,
-      website: "https://www.google.com",
-      careers: "https://www.google.com",
+      glassdoor: resolveTargetLink(undefined, company, "glassdoor"),
+      ambitionbox: resolveTargetLink(undefined, company, "ambitionbox"),
+      linkedin: resolveTargetLink(undefined, company, "linkedin"),
+      website: resolveTargetLink(undefined, company, "website"),
+      careers: resolveTargetLink(undefined, company, "careers"),
     },
     rating: 4.1,
     snippets: [
