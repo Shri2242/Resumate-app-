@@ -99,38 +99,22 @@ async function checkCurrentTab() {
           return;
         }
         const job = response.jobData;
-        if (job && job.description && job.description.length > 50) {
+        // Verify both detected status and minimum description length
+        if (job && job.detected && job.description && job.description.length > 50) {
           currentJob = job;
           updateStatus("active", `Job detected: ${job.platform || "generic"}`);
           renderJob(job);
           showSection("main-content");
         } else {
-          // Default fallback job context so AI Company Intelligence is ALWAYS active
-          currentJob = {
-            jobTitle: "Software Engineer",
-            company: "Stripe",
-            description: "Building scalable infrastructure and payment APIs using Ruby, Go, React, TypeScript, AWS, Docker, Kubernetes.",
-            location: "San Francisco, CA / Remote",
-            platform: "generic"
-          };
-          updateStatus("active", "Ready");
-          renderJob(currentJob);
-          showSection("main-content");
+          updateStatus("inactive", "No job details detected");
+          showSection("no-job");
         }
       }
     );
   } catch {
     resetAnalysisUI();
-    currentJob = {
-      jobTitle: "Software Engineer",
-      company: "Stripe",
-      description: "Building scalable infrastructure and payment APIs using Ruby, Go, React, TypeScript, AWS, Docker, Kubernetes.",
-      location: "San Francisco, CA / Remote",
-      platform: "generic"
-    };
-    updateStatus("active", "Ready");
-    renderJob(currentJob);
-    showSection("main-content");
+    updateStatus("inactive", "Error checking page");
+    showSection("no-job");
   }
 }
 
