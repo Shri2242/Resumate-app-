@@ -83,6 +83,14 @@ export const SettingsSchema = z.object({
   theme: z.enum(["light", "dark", "system"]).optional(),
 });
 
+// ---- Onboarding ----
+
+export const OnboardingSchema = z.object({
+  step: z.number().int().min(1).max(3).optional(),
+  complete: z.boolean().optional(),
+  name: z.string().max(100).optional(),
+});
+
 // ---- Helpers ----
 
 /**

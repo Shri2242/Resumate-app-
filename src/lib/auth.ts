@@ -173,8 +173,8 @@ export async function getSession(): Promise<SessionUser | null> {
   }
 
   // 3. Dev-only fallback: auto-authenticate as the first user so local
-  // development never requires manual login. NEVER runs in production.
-  if (process.env.NODE_ENV !== "production") {
+  // development never requires manual login. Enabled ONLY if DEV_AUTO_LOGIN is true.
+  if (process.env.NODE_ENV !== "production" && process.env.DEV_AUTO_LOGIN === "true") {
     try {
       const firstUser = await db.user.findFirst({
         select: {

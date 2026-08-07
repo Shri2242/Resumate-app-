@@ -41,96 +41,107 @@ export const POST = withAuth(async (user, req) => {
   };
   const skills: Skills = { ...EMPTY_SKILLS, ...(p.skills ?? {}) };
 
-  // Replace profile-level fields
-  await db.profile.update({
-    where: { userId: user.id },
-    data: {
-      personalInfo: JSON.stringify(personalInfo),
-      summary: p.summary ?? "",
-      skills: JSON.stringify(skills),
-    },
-  });
+  await db.$transaction([
+    db.profile.update({
+      where: { userId: user.id },
+      data: {
+        personalInfo: JSON.stringify(personalInfo),
+        summary: p.summary ?? "",
+        skills: JSON.stringify(skills),
+      },
+    }),
 
-  // Replace child records
-  await db.experience.deleteMany({ where: { profileId: profile.id } });
-  if (p.experiences?.length) {
-    await db.experience.createMany({
-      data: p.experiences.map((e, i) => ({
-        profileId: profile.id,
-        title: String(e.title ?? ""),
-        company: String(e.company ?? ""),
-        location: String(e.location ?? ""),
-        startDate: String(e.startDate ?? ""),
-        endDate: String(e.endDate ?? ""),
-        current: Boolean(e.current ?? false),
-        bulletPoints: JSON.stringify(
-          Array.isArray(e.bulletPoints) ? e.bulletPoints : []
-        ),
-        sortOrder: i,
-      })),
-    });
-  }
+    // Replace child records
+    db.experience.deleteMany({ where: { profileId: profile.id } }),
+    ...(p.experiences?.length
+      ? [
+          db.experience.createMany({
+            data: p.experiences.map((e, i) => ({
+              profileId: profile.id,
+              title: String(e.title ?? ""),
+              company: String(e.company ?? ""),
+              location: String(e.location ?? ""),
+              startDate: String(e.startDate ?? ""),
+              endDate: String(e.endDate ?? ""),
+              current: Boolean(e.current ?? false),
+              bulletPoints: JSON.stringify(
+                Array.isArray(e.bulletPoints) ? e.bulletPoints : []
+              ),
+              sortOrder: i,
+            })),
+          }),
+        ]
+      : []),
 
-  await db.education.deleteMany({ where: { profileId: profile.id } });
-  if (p.education?.length) {
-    await db.education.createMany({
-      data: p.education.map((e, i) => ({
-        profileId: profile.id,
-        degree: String(e.degree ?? ""),
-        institution: String(e.institution ?? ""),
-        location: String(e.location ?? ""),
-        graduationDate: String(e.graduationDate ?? ""),
-        gpa: String(e.gpa ?? ""),
-        sortOrder: i,
-      })),
-    });
-  }
+    db.education.deleteMany({ where: { profileId: profile.id } }),
+    ...(p.education?.length
+      ? [
+          db.education.createMany({
+            data: p.education.map((e, i) => ({
+              profileId: profile.id,
+              degree: String(e.degree ?? ""),
+              institution: String(e.institution ?? ""),
+              location: String(e.location ?? ""),
+              graduationDate: String(e.graduationDate ?? ""),
+              gpa: String(e.gpa ?? ""),
+              sortOrder: i,
+            })),
+          }),
+        ]
+      : []),
 
-  await db.project.deleteMany({ where: { profileId: profile.id } });
-  if (p.projects?.length) {
-    await db.project.createMany({
-      data: p.projects.map((pr, i) => ({
-        profileId: profile.id,
-        title: String(pr.title ?? ""),
-        description: String(pr.description ?? ""),
-        technologies: JSON.stringify(
-          Array.isArray(pr.technologies) ? pr.technologies : []
-        ),
-        url: String(pr.url ?? ""),
-        startDate: String(pr.startDate ?? ""),
-        endDate: String(pr.endDate ?? ""),
-        sortOrder: i,
-      })),
-    });
-  }
+    db.project.deleteMany({ where: { profileId: profile.id } }),
+    ...(p.projects?.length
+      ? [
+          db.project.createMany({
+            data: p.projects.map((pr, i) => ({
+              profileId: profile.id,
+              title: String(pr.title ?? ""),
+              description: String(pr.description ?? ""),
+              technologies: JSON.stringify(
+                Array.isArray(pr.technologies) ? pr.technologies : []
+              ),
+              url: String(pr.url ?? ""),
+              startDate: String(pr.startDate ?? ""),
+              endDate: String(pr.endDate ?? ""),
+              sortOrder: i,
+            })),
+          }),
+        ]
+      : []),
 
-  await db.certification.deleteMany({ where: { profileId: profile.id } });
-  if (p.certifications?.length) {
-    await db.certification.createMany({
-      data: p.certifications.map((c, i) => ({
-        profileId: profile.id,
-        name: String(c.name ?? ""),
-        issuer: String(c.issuer ?? ""),
-        issueDate: String(c.issueDate ?? ""),
-        credentialId: String(c.credentialId ?? ""),
-        sortOrder: i,
-      })),
-    });
-  }
+    db.certification.deleteMany({ where: { profileId: profile.id } }),
+    ...(p.certifications?.length
+      ? [
+          db.certification.createMany({
+            data: p.certifications.map((c, i) => ({
+              profileId: profile.id,
+              name: String(c.name ?? ""),
+              issuer: String(c.issuer ?? ""),
+              issueDate: String(c.issueDate ?? ""),
+              credentialId: String(c.credentialId ?? ""),
+              sortOrder: i,
+            })),
+          }),
+        ]
+      : []),
 
-  await db.award.deleteMany({ where: { profileId: profile.id } });
-  if (p.awards?.length) {
-    await db.award.createMany({
-      data: p.awards.map((a, i) => ({
-        profileId: profile.id,
-        title: String(a.title ?? ""),
-        issuer: String(a.issuer ?? ""),
-        date: String(a.date ?? ""),
-        description: String(a.description ?? ""),
-        sortOrder: i,
-      })),
-    });
-  }
+    db.award.deleteMany({ where: { profileId: profile.id } }),
+    ...(p.awards?.length
+      ? [
+          db.award.createMany({
+            data: p.awards.map((a, i) => ({
+              profileId: profile.id,
+              title: String(a.title ?? ""),
+              issuer: String(a.issuer ?? ""),
+              date: String(a.date ?? ""),
+              description: String(a.description ?? ""),
+              sortOrder: i,
+            })),
+          }),
+        ]
+      : []),
+  ]);
 
   return NextResponse.json({ ok: true, imported: true });
 });

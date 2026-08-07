@@ -47,3 +47,6 @@ prisma/db/
 .vscode/
 *.swp
 *.swo
+
+# Local templates and design files
+/templates/

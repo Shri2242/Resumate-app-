@@ -1,16 +1,16 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { withAuth } from "@/lib/auth";
+import { parseBody, OnboardingSchema } from "@/lib/validation";
 
 // POST: mark onboarding complete (or set step)
 export const POST = withAuth(async (user, req) => {
-  let body: unknown = {};
-  try {
-    body = await req.json();
-  } catch {
-    // allow empty body
+  const parsed = await parseBody(req, OnboardingSchema);
+  if (!parsed.ok) {
+    return NextResponse.json({ error: parsed.error }, { status: parsed.status });
   }
-  const { step, complete, name } = body as { step?: number; complete?: boolean; name?: string };
+  const { step, complete, name } = parsed.data;
+
   const updated = await db.user.update({
     where: { id: user.id },
     data: {
