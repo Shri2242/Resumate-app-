@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { chatComplete, extractJson } from "@/lib/ai/orchestrator";
+import fs from "fs";
+import path from "path";
 
 // CORS headers for Chrome extension access
 const CORS_HEADERS = {
@@ -10,6 +12,147 @@ const CORS_HEADERS = {
 
 export async function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+}
+
+// ---- Local JSON Cache Configuration ----
+interface CacheEntry {
+  companyName: string;
+  data: any;
+  timestamp: number;
+}
+
+const CACHE_DIR = path.join(process.cwd(), "db");
+const CACHE_FILE = path.join(CACHE_DIR, "company-reviews-cache.json");
+const CACHE_EXPIRY_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+
+function getReviewsFromCache(companyName: string): any | null {
+  try {
+    if (!fs.existsSync(CACHE_FILE)) {
+      return null;
+    }
+    const raw = fs.readFileSync(CACHE_FILE, "utf-8");
+    const cache: Record<string, CacheEntry> = JSON.parse(raw);
+    
+    const key = companyName.trim().toLowerCase();
+    const entry = cache[key];
+    if (!entry) {
+      return null;
+    }
+
+    const age = Date.now() - entry.timestamp;
+    if (age > CACHE_EXPIRY_MS) {
+      delete cache[key];
+      fs.writeFileSync(CACHE_FILE, JSON.stringify(cache, null, 2), "utf-8");
+      return null;
+    }
+
+    return entry.data;
+  } catch (err) {
+    console.error("[getReviewsFromCache] Error reading cache:", err);
+    return null;
+  }
+}
+
+function saveReviewsToCache(companyName: string, data: any): void {
+  try {
+    if (!fs.existsSync(CACHE_DIR)) {
+      fs.mkdirSync(CACHE_DIR, { recursive: true });
+    }
+
+    let cache: Record<string, CacheEntry> = {};
+    if (fs.existsSync(CACHE_FILE)) {
+      const raw = fs.readFileSync(CACHE_FILE, "utf-8");
+      cache = JSON.parse(raw);
+    }
+
+    const key = companyName.trim().toLowerCase();
+    cache[key] = {
+      companyName: companyName.trim(),
+      data,
+      timestamp: Date.now(),
+    };
+
+    fs.writeFileSync(CACHE_FILE, JSON.stringify(cache, null, 2), "utf-8");
+  } catch (err) {
+    console.error("[saveReviewsToCache] Error writing cache:", err);
+  }
+}
+
+// ---- Typo and Generic Name Helpers ----
+function isGenericCompanyName(name: string): boolean {
+  const clean = name.trim().toLowerCase();
+  if (clean.length <= 2) return true;
+
+  const genericNames = [
+    "target company",
+    "detected position",
+    "untitled position",
+    "hiring",
+    "careers",
+    "india",
+    "unknown",
+    "generic",
+    "company",
+    "hr",
+    "recruiter",
+    "software engineer",
+    "product manager",
+    "developer",
+    "candidate",
+    "employer",
+  ];
+  return genericNames.includes(clean);
+}
+
+interface ExtractedStats {
+  rating: number | null;
+  reviews: number | null;
+}
+
+function extractRatingAndCountFromSnippets(snippets: string): ExtractedStats {
+  if (!snippets) return { rating: null, reviews: null };
+
+  const ratingPatterns = [
+    /rating:?\s*([1-5]\.[0-9]|[1-5])/i,
+    /rating\s*of\s*([1-5]\.[0-9]|[1-5])/i,
+    /([1-5]\.[0-9]|[1-5])\s*out\s*of\s*5\s*(stars|rating)?/i,
+    /([1-5]\.[0-9]|[1-5])\s*stars/i,
+  ];
+
+  const reviewsPatterns = [
+    /([0-9,]+)\s*reviews/i,
+    /([0-9,.]+k)\s*reviews/i,
+    /([0-9,]+)\s*votes/i,
+  ];
+
+  let rating: number | null = null;
+  let reviews: number | null = null;
+
+  for (const regex of ratingPatterns) {
+    const match = snippets.match(regex);
+    if (match && match[1]) {
+      const parsed = parseFloat(match[1]);
+      if (parsed >= 1.0 && parsed <= 5.0) {
+        rating = parsed;
+        break;
+      }
+    }
+  }
+
+  for (const regex of reviewsPatterns) {
+    const match = snippets.match(regex);
+    if (match && match[1]) {
+      const cleanStr = match[1].replace(/,/g, "");
+      if (cleanStr.toLowerCase().endsWith("k")) {
+        reviews = Math.round(parseFloat(cleanStr) * 1000);
+      } else {
+        reviews = parseInt(cleanStr, 10);
+      }
+      break;
+    }
+  }
+
+  return { rating, reviews };
 }
 
 async function fetchGoogleSearchSnippets(company: string): Promise<string> {
@@ -58,6 +201,23 @@ export async function GET(req: NextRequest) {
   }
 
   const companyName = company.trim();
+
+  // 1. Skip search entirely for generic placeholders
+  if (isGenericCompanyName(companyName)) {
+    console.log(`[GET /api/company-reviews] Generic company name "${companyName}" detected. Returning fallback data directly.`);
+    return NextResponse.json(
+      getFallbackData(companyName),
+      { headers: CORS_HEADERS }
+    );
+  }
+
+  // 2. Query Local Cache First
+  const cachedData = getReviewsFromCache(companyName);
+  if (cachedData) {
+    console.log(`[GET /api/company-reviews] Cache HIT for "${companyName}"`);
+    return NextResponse.json(cachedData, { headers: CORS_HEADERS });
+  }
+  console.log(`[GET /api/company-reviews] Cache MISS for "${companyName}". Querying search & LLM.`);
 
   // Resolve country code from query parameters, Vercel headers, timezone, or Accept-Language headers
   const vercelCountry = req.headers.get("x-vercel-ip-country") || "";
@@ -119,6 +279,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const searchSnippets = await fetchGoogleSearchSnippets(companyName);
+    const extracted = extractRatingAndCountFromSnippets(searchSnippets);
 
     const system = `You are a senior corporate intelligence analyst with access to aggregated data from Glassdoor, AmbitionBox, LinkedIn, Levels.fyi, and Indeed. 
 Produce a realistic, detailed, high-fidelity company intelligence profile.
@@ -133,9 +294,15 @@ ${searchSnippets ? `We ran a Google Search query for "${companyName}" reviews an
 ${searchSnippets}
 ---
 
+We pre-parsed the search results and found:
+- Pre-parsed Rating: ${extracted.rating !== null ? extracted.rating : "Not found"}
+- Pre-parsed Reviews Count: ${extracted.reviews !== null ? extracted.reviews : "Not found"}
+
 STRICT LAWS FOR DATA GENERATION:
-1. USE THE GOOGLE SEARCH SNIPPETS ABOVE to ground your ratings, review counts, and company details in reality.
-   - For example, if the search snippets indicate "${companyName}" is a small startup with only 5 reviews (or no Glassdoor reviews found at all), set "totalReviews" to the actual count (e.g. 5, or 0 if none exist). DO NOT invent 1000+ reviews.
+1. USE THE GOOGLE SEARCH SNIPPETS AND PRE-PARSED STATS ABOVE to ground your ratings, review counts, and company details in reality.
+   - If the pre-parsed rating is found, use it as your "overallRating".
+   - If the pre-parsed reviews count is found, use it as your "totalReviews".
+   - If the search snippets indicate "${companyName}" is a small startup with only 5 reviews (or no Glassdoor reviews found at all), set "totalReviews" to the actual count (e.g. 5, or 0 if none exist). DO NOT invent 1000+ reviews.
    - If search snippets show it is a large company with hundreds or thousands of reviews, output that correct scale.
    - If no reviews are found in search snippets, set "totalReviews" to 0 or null, set "confidence" to "Low", and write an honest summary explaining that it is a startup with sparse public employee review data.
 2. DO NOT copy the template's example values (such as 4.2 rating, 2847 reviews, 78% recommend, 85% approval, "Yes" shouldApply recommendation, or the exact copy/text of employee reviews). You MUST generate realistic ratings, review counts, pros, cons, and verdicts specific to "${companyName}".
@@ -234,10 +401,12 @@ Return ONLY valid JSON exactly matching this schema (with values adjusted for ${
     const raw = await chatComplete(system, prompt, { jsonMode: true });
     const data = extractJson<CompanyReviewData>(raw);
 
-    return NextResponse.json(
-      sanitizeReviewData(data, companyName),
-      { headers: CORS_HEADERS }
-    );
+    const sanitized = sanitizeReviewData(data, companyName);
+    
+    // Save to local cache before returning
+    saveReviewsToCache(companyName, sanitized);
+
+    return NextResponse.json(sanitized, { headers: CORS_HEADERS });
   } catch (error) {
     console.error("[GET /api/company-reviews] Error:", error);
     return NextResponse.json(
