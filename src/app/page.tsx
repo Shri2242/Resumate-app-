@@ -289,15 +289,6 @@ export default function Home() {
                 <Moon className="absolute h-4 w-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
               </Button>
 
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-9 w-9"
-                onClick={() => setTheme("system")}
-                aria-label="System theme"
-              >
-                <Monitor className="h-4 w-4" />
-              </Button>
 
               <Separator orientation="vertical" className="h-6" />
 
