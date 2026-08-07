@@ -90,21 +90,25 @@ const STATUS_OPTIONS: {
   label: string;
 }[] = [
   { value: "all", label: "All statuses" },
-  { value: "processed", label: "Processed" },
+  { value: "processed", label: "📌 Saved" },
+  { value: "applied", label: "📝 Applied" },
+  { value: "screen", label: "📞 HR Screen" },
+  { value: "interviewing", label: "💻 Technical Interview" },
+  { value: "final", label: "🎯 Final Round" },
+  { value: "offer", label: "🎉 Offer" },
+  { value: "rejected", label: "❌ Rejected" },
   { value: "exported", label: "Exported" },
-  { value: "applied", label: "Applied" },
-  { value: "interviewing", label: "Interviewing" },
-  { value: "offer", label: "Offer" },
-  { value: "rejected", label: "Rejected" },
 ];
 
 const STATUS_EDITABLE: { value: ApplicationStatus; label: string }[] = [
-  { value: "processed", label: "Processed" },
+  { value: "processed", label: "📌 Saved" },
+  { value: "applied", label: "📝 Applied" },
+  { value: "screen", label: "📞 HR Screen" },
+  { value: "interviewing", label: "💻 Technical Interview" },
+  { value: "final", label: "🎯 Final Round" },
+  { value: "offer", label: "🎉 Offer" },
+  { value: "rejected", label: "❌ Rejected" },
   { value: "exported", label: "Exported" },
-  { value: "applied", label: "Applied" },
-  { value: "interviewing", label: "Interviewing" },
-  { value: "offer", label: "Offer" },
-  { value: "rejected", label: "Rejected" },
 ];
 
 function statusBadge(status: ApplicationStatus) {
@@ -114,7 +118,7 @@ function statusBadge(status: ApplicationStatus) {
   > = {
     processed: {
       cls: "bg-slate-500/10 text-slate-700 border-slate-500/30 dark:text-slate-300",
-      label: "Processed",
+      label: "📌 Saved",
       dot: "bg-slate-500",
     },
     exported: {
@@ -124,26 +128,37 @@ function statusBadge(status: ApplicationStatus) {
     },
     applied: {
       cls: "bg-cyan-500/10 text-cyan-700 border-cyan-500/30 dark:text-cyan-300",
-      label: "Applied",
+      label: "📝 Applied",
       dot: "bg-cyan-500",
+    },
+    screen: {
+      cls: "bg-indigo-500/10 text-indigo-700 border-indigo-500/30 dark:text-indigo-300",
+      label: "📞 HR Screen",
+      dot: "bg-indigo-500",
     },
     interviewing: {
       cls: "bg-amber-500/10 text-amber-700 border-amber-500/30 dark:text-amber-300",
-      label: "Interviewing",
+      label: "💻 Technical Interview",
       dot: "bg-amber-500",
+    },
+    final: {
+      cls: "bg-purple-500/10 text-purple-700 border-purple-500/30 dark:text-purple-300",
+      label: "🎯 Final Round",
+      dot: "bg-purple-500",
     },
     offer: {
       cls: "bg-green-500/10 text-green-700 border-green-500/30 dark:text-green-300",
-      label: "Offer",
+      label: "🎉 Offer",
       dot: "bg-green-500",
     },
     rejected: {
       cls: "bg-red-500/10 text-red-700 border-red-500/30 dark:text-red-300",
-      label: "Rejected",
+      label: "❌ Rejected",
       dot: "bg-red-500",
     },
   };
   const s = map[status];
+  if (!s) return null;
   return (
     <Badge variant="outline" className={`gap-1.5 px-2 py-0.5 ${s.cls}`}>
       <span className={`size-1.5 rounded-full ${s.dot}`} />
@@ -1018,12 +1033,13 @@ function KpiCard({
 /* ------------------------------------------------------------------ */
 
 const KANBAN_COLS: { status: ApplicationStatus; label: string; color: string; dot: string }[] = [
-  { status: "processed",   label: "Processed",   color: "border-slate-300 dark:border-slate-700",  dot: "bg-slate-400" },
-  { status: "exported",    label: "Exported",    color: "border-blue-300 dark:border-blue-700",    dot: "bg-blue-500" },
-  { status: "applied",     label: "Applied",     color: "border-cyan-300 dark:border-cyan-700",    dot: "bg-cyan-500" },
-  { status: "interviewing",label: "Interviewing",color: "border-amber-300 dark:border-amber-700",  dot: "bg-amber-500" },
-  { status: "offer",       label: "Offer",       color: "border-green-300 dark:border-green-700",  dot: "bg-green-500" },
-  { status: "rejected",    label: "Rejected",    color: "border-red-300 dark:border-red-700",      dot: "bg-red-400" },
+  { status: "processed",    label: "📌 Saved",                color: "border-slate-300 dark:border-slate-700",  dot: "bg-slate-400" },
+  { status: "applied",      label: "📝 Applied",              color: "border-cyan-300 dark:border-cyan-700",    dot: "bg-cyan-500" },
+  { status: "screen",       label: "📞 HR Screen",            color: "border-indigo-300 dark:border-indigo-700",dot: "bg-indigo-500" },
+  { status: "interviewing", label: "💻 Technical Interview",   color: "border-amber-300 dark:border-amber-700",  dot: "bg-amber-500" },
+  { status: "final",        label: "🎯 Final Round",          color: "border-purple-300 dark:border-purple-700",dot: "bg-purple-500" },
+  { status: "offer",        label: "🎉 Offer",                color: "border-green-300 dark:border-green-700",  dot: "bg-green-500" },
+  { status: "rejected",     label: "❌ Rejected",             color: "border-red-300 dark:border-red-700",      dot: "bg-red-400" },
 ];
 
 function KanbanBoard({

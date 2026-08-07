@@ -22,6 +22,8 @@ import {
   Search,
   Download,
   Layers,
+  HelpCircle,
+  Send,
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
@@ -51,6 +53,8 @@ import { HistoryView } from "@/components/views/history-view";
 import { ApplicationsView } from "@/components/views/applications-view";
 import { SettingsView } from "@/components/views/settings-view";
 import { ExportHistoryView } from "@/components/views/export-history-view";
+import { InterviewPrepView } from "@/components/views/interview-prep-view";
+import { OutreachView } from "@/components/views/outreach-view";
 import { CommandPalette } from "@/components/command-palette";
 import { CompletionMeter } from "@/components/completion-meter";
 import { OnboardingTour } from "@/components/onboarding-tour";
@@ -74,6 +78,8 @@ const NAV: NavItem[] = [
   { id: "cover-letter", label: "Cover Letter", icon: <FileSignature className="h-4 w-4" />, group: "tools" },
   { id: "cover-letters", label: "Letter History", icon: <Mail className="h-4 w-4" />, group: "tools" },
   { id: "applications", label: "Applications", icon: <Briefcase className="h-4 w-4" />, group: "tools" },
+  { id: "interview-prep", label: "Interview Prep", icon: <HelpCircle className="h-4 w-4" />, group: "tools" },
+  { id: "outreach", label: "Outreach Generator", icon: <Send className="h-4 w-4" />, group: "tools" },
   { id: "history", label: "Version History", icon: <History className="h-4 w-4" />, group: "tools" },
   { id: "exports", label: "Export History", icon: <Download className="h-4 w-4" />, group: "tools" },
   { id: "settings", label: "Settings", icon: <Settings className="h-4 w-4" />, group: "account" },
@@ -326,6 +332,8 @@ export default function Home() {
               {view === "cover-letter" && <CoverLetterView />}
               {view === "cover-letters" && <CoverLetterHistoryView />}
               {view === "applications" && <ApplicationsView />}
+              {view === "interview-prep" && <InterviewPrepView />}
+              {view === "outreach" && <OutreachView />}
               {view === "history" && <HistoryView />}
               {view === "exports" && <ExportHistoryView />}
               {view === "settings" && <SettingsView />}

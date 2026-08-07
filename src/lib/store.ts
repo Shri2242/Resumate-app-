@@ -14,8 +14,10 @@ export type View =
   | "bulk-tailor"
   | "cover-letter"
   | "cover-letters"
-  | "history"
   | "applications"
+  | "interview-prep"
+  | "outreach"
+  | "history"
   | "exports"
   | "settings";
 

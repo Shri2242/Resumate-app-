@@ -302,7 +302,9 @@ export type ApplicationStatus =
   | "processed"
   | "exported"
   | "applied"
+  | "screen"
   | "interviewing"
+  | "final"
   | "rejected"
   | "offer";
 
