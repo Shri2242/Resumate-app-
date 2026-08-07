@@ -237,6 +237,7 @@ body {
   flex: 1;
   overflow-y: auto;
   position: relative;
+  padding-bottom: 96px;
 }
 
 /* Job header */
@@ -489,9 +490,12 @@ body {
   padding: 10px 12px;
   background: var(--bg-card);
   border-top: 1px solid var(--border);
-  position: sticky;
+  position: fixed;
   bottom: 0;
-  z-index: 50;
+  left: 0;
+  right: 0;
+  z-index: 150;
+  box-shadow: 0 -3px 12px rgba(0, 0, 0, 0.15);
 }
 
 .action-row {
