@@ -749,7 +749,11 @@ export function AuthView() {
       setView(res.onboardingComplete ? "overview" : "onboarding");
     } catch (err: any) {
       console.error("OAuth sign-in error:", err);
-      toast.error(err.message || "Failed to sign in with OAuth provider.");
+      if (err.code === "auth/account-exists-with-different-credential" || err.message?.includes("account-exists-with-different-credential")) {
+        toast.error("An account with this email already exists using a different sign-in method (Google or Email/Password). Please sign in using your original method.");
+      } else {
+        toast.error(err.message || "Failed to sign in with OAuth provider.");
+      }
     }
   }
 
