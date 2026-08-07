@@ -10,12 +10,13 @@ export const POST = withAuth(async (user, req) => {
   } catch {
     // allow empty body
   }
-  const { step, complete } = body as { step?: number; complete?: boolean };
+  const { step, complete, name } = body as { step?: number; complete?: boolean; name?: string };
   const updated = await db.user.update({
     where: { id: user.id },
     data: {
       onboardingStep: step ?? user.onboardingStep,
       onboardingComplete: complete ?? user.onboardingComplete,
+      ...(name !== undefined && name.trim() ? { name: name.trim() } : {}),
     },
     select: {
       id: true,

@@ -7,10 +7,14 @@ import { checkSession, logout } from "./shared/auth.js";
 // ---- Side Panel management ----
 
 // Open the side panel when the extension icon is clicked
-chrome.runtime.onInstalled.addListener(() => {
+chrome.runtime.onInstalled.addListener((details) => {
   chrome.sidePanel
     .setPanelBehavior({ openPanelOnActionClick: true })
     .catch((e) => console.error("Side panel setup error:", e));
+
+  if (details.reason === "install") {
+    chrome.tabs.create({ url: "http://localhost:3000" });
+  }
 });
 
 // ---- Tab change detection — update badge ----

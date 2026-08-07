@@ -208,10 +208,14 @@ function Stepper({
 /* ---------- Step 1: Welcome ---------- */
 
 function WelcomeStep({
+  name,
+  setName,
   onNext,
   onSkip,
   skipping,
 }: {
+  name: string;
+  setName: (n: string) => void;
   onNext: () => void;
   onSkip: () => void;
   skipping: boolean;
@@ -254,6 +258,17 @@ function WelcomeStep({
           uses AI to tailor it for every job — with full transparency and
           ATS-ready exports.
         </p>
+      </div>
+
+      <div className="mx-auto max-w-sm space-y-2 text-left bg-muted/40 p-5 rounded-xl border">
+        <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">What should we call you?</label>
+        <Input
+          type="text"
+          placeholder="Enter your full name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          className="bg-background"
+        />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -1132,6 +1147,7 @@ export function OnboardingView() {
   const [saving, setSaving] = useState(false);
   const [loadingProfile, setLoadingProfile] = useState(false);
   const [draft, setDraft] = useState<DraftState | null>(null);
+  const [name, setName] = useState("");
 
   const goToStep = useCallback(
     (s: number) => {
@@ -1284,8 +1300,41 @@ export function OnboardingView() {
       <main className="flex-1 px-4 py-8 sm:px-6 sm:py-12">
         {step === 1 && (
           <WelcomeStep
-            onNext={() => goToStep(2)}
-            onSkip={handleSkip}
+            name={name}
+            setName={setName}
+            onNext={async () => {
+              if (!name.trim()) {
+                toast.error("Please enter your name to proceed.");
+                return;
+              }
+              try {
+                await api("/api/onboarding", {
+                  method: "POST",
+                  body: JSON.stringify({ name }),
+                });
+                window.dispatchEvent(new Event("profile:updated"));
+                goToStep(2);
+              } catch {
+                toast.error("Failed to save name. Please try again.");
+              }
+            }}
+            onSkip={async () => {
+              if (!name.trim()) {
+                toast.error("Please enter your name to proceed.");
+                return;
+              }
+              try {
+                await api("/api/onboarding", {
+                  method: "POST",
+                  body: JSON.stringify({ name, complete: true }),
+                });
+                window.dispatchEvent(new Event("profile:updated"));
+                toast.success("Welcome aboard! You can complete your profile anytime.");
+                setView("overview");
+              } catch {
+                toast.error("Something went wrong.");
+              }
+            }}
             skipping={skipping}
           />
         )}

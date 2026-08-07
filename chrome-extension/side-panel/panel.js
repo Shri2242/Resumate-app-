@@ -34,8 +34,9 @@ async function init() {
   try {
     let user = await checkSession();
     if (!user) {
-      // Fallback user to ensure assistant and AI Company Intelligence always activate
-      user = { id: "default_user", email: "user@example.com", name: "User" };
+      showSection("auth-gate");
+      updateStatus("inactive", "Authentication required");
+      return;
     }
 
     // Check current tab for job
