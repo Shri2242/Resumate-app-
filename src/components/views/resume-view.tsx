@@ -696,6 +696,7 @@ export function ResumeView() {
         setUpdatedAt(res.profile.updatedAt ?? null);
         retryUsedRef.current = false;
         setSaveStatus("saved");
+        window.dispatchEvent(new Event("profile:updated"));
       } catch (e) {
         if (!isRetry && !retryUsedRef.current) {
           retryUsedRef.current = true;
@@ -2207,6 +2208,7 @@ function UploadDialog({ open, onOpenChange, onParsed }: UploadDialogProps) {
       toast.success("Resume parsed and merged into your profile");
       onOpenChange(false);
       await onParsed();
+      window.dispatchEvent(new Event("profile:updated"));
     } catch (e) {
       const msg =
         e instanceof ApiError

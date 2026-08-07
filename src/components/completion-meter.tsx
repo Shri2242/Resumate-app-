@@ -22,14 +22,23 @@ interface CompletionData {
 }
 
 export function CompletionMeter() {
-  const { setView } = useApp();
+  const { view, setView } = useApp();
   const [data, setData] = useState<CompletionData | null>(null);
 
   useEffect(() => {
-    api<CompletionData>("/api/resume/completion")
-      .then(setData)
-      .catch(() => {});
-  }, []);
+    const fetchCompletion = () => {
+      api<CompletionData>("/api/resume/completion")
+        .then(setData)
+        .catch(() => {});
+    };
+
+    fetchCompletion();
+
+    window.addEventListener("profile:updated", fetchCompletion);
+    return () => {
+      window.removeEventListener("profile:updated", fetchCompletion);
+    };
+  }, [view]);
 
   if (!data) {
     // skeleton

@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { withAuth } from "@/lib/auth";
-import { getProfileForUser } from "@/lib/profile";
+import { getProfileForUser, ensureProfile } from "@/lib/profile";
 
 // GET: profile completion breakdown
 // Returns a percentage and per-section checks for the sidebar meter + checklist
 export const GET = withAuth(async (user) => {
+  await ensureProfile(user.id);
   const profile = await getProfileForUser(user.id);
   if (!profile) {
     return NextResponse.json({
