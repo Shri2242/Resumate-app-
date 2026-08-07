@@ -1358,28 +1358,7 @@ async function fetchCompanyReviews(companyName) {
     const hasReviews = totalReviews > 0;
 
     let html = "";
-
-    if (hasReviews) {
-      // Update the header badge
-      ratingBadge.textContent = `${rating.toFixed(1)} ★`;
-      ratingBadge.classList.remove("hidden");
-
-      // ── 1. Hero stats ──────────────────────────────────────
-      html += `<div class="cr-hero">
-        <div class="cr-hero-score">
-          <span class="cr-big-rating" style="color:${ratingColor(rating)}">${rating.toFixed(1)}</span>
-          <span class="cr-stars" style="color:${ratingColor(rating)}">${starsHtml(rating)}</span>
-          <span class="cr-review-count">${totalReviews.toLocaleString()} reviews</span>
-        </div>
-        <div class="cr-hero-stats">
-          ${res.recommendToFriend != null ? `<div class="cr-stat"><span class="cr-stat-value">${res.recommendToFriend}%</span><span class="cr-stat-label">Recommend</span></div>` : ""}
-          ${res.ceoApproval != null ? `<div class="cr-stat"><span class="cr-stat-value">${res.ceoApproval}%</span><span class="cr-stat-label">CEO Approval</span></div>` : ""}
-          ${res.hiringTrend ? `<div class="cr-stat"><span class="cr-stat-value">${res.hiringTrend}</span><span class="cr-stat-label">Hiring</span></div>` : ""}
-        </div>
-      </div>`;
-    } else {
-      ratingBadge.classList.add("hidden");
-    }
+    ratingBadge.classList.add("hidden");
 
     // ── 1b. Should You Apply? Verdict Card (v3 only) ─────────
     if (res.shouldApply || res.summary) {
@@ -1425,18 +1404,7 @@ async function fetchCompanyReviews(companyName) {
       </div>`;
     }
 
-    // ── 2. Sub-ratings ─────────────────────────────────────
-    const sub = res.subRatings;
-    if (sub && hasReviews) {
-      html += `<div class="cr-card cr-sub-ratings">
-        <div class="cr-card-title">Ratings Breakdown</div>
-        ${subRatingBar("Work-Life Balance", sub.workLifeBalance ?? 3.8)}
-        ${subRatingBar("Company Culture", sub.culture ?? 4.0)}
-        ${subRatingBar("Management", sub.management ?? 3.7)}
-        ${subRatingBar("Compensation", sub.compensation ?? 4.0)}
-        ${subRatingBar("Career Growth", sub.careerGrowth ?? 3.9)}
-      </div>`;
-    }
+
 
     // ── 3. Salary ranges ───────────────────────────────────
     if (res.salaryRanges && res.salaryRanges.length > 0) {
