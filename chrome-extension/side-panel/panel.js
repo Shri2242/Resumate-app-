@@ -659,6 +659,36 @@ async function handleTailor() {
   }
 }
 
+async function handleInterviewPrep() {
+  if (!analysisResult) {
+    if (!currentJob || !currentJob.description) {
+      alert("No job details detected on this page. Click 'Reload' or navigate to a job posting.");
+      return;
+    }
+    await handleAnalyze();
+  }
+  if (!analysisResult || !analysisResult.id) {
+    alert("Could not analyze job. Make sure your local server is running on http://localhost:3000 and you are logged in.");
+    return;
+  }
+  chrome.tabs.create({ url: `${API_BASE}/?view=interview-prep&jobId=${analysisResult.id}` });
+}
+
+async function handleOutreach() {
+  if (!analysisResult) {
+    if (!currentJob || !currentJob.description) {
+      alert("No job details detected on this page. Click 'Reload' or navigate to a job posting.");
+      return;
+    }
+    await handleAnalyze();
+  }
+  if (!analysisResult || !analysisResult.id) {
+    alert("Could not analyze job. Make sure your local server is running on http://localhost:3000 and you are logged in.");
+    return;
+  }
+  chrome.tabs.create({ url: `${API_BASE}/?view=outreach&jobId=${analysisResult.id}` });
+}
+
 function renderTailorDialog(result) {
   const body = document.getElementById("tailor-body");
   body.innerHTML = `
@@ -996,6 +1026,10 @@ function setupButtons() {
   addListener("settings-btn", "click", () => {
     chrome.tabs.create({ url: `${API_BASE}/` });
   });
+
+  // Prep and Outreach
+  addListener("prep-btn", "click", handleInterviewPrep);
+  addListener("outreach-btn", "click", handleOutreach);
 
   // Retry auth
   addListener("retry-auth", "click", () => window.location.reload());

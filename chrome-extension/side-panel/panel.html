@@ -417,15 +417,25 @@
 
       <!-- Action buttons (always visible when job detected) -->
       <div class="action-bar" id="action-bar">
-        <button class="btn btn-ghost btn-sm" id="mark-applied" title="Mark as applied">
-          ✓ <span>Applied</span>
-        </button>
-        <button class="btn btn-primary btn-sm" id="tailor-btn">
-          ✨ <span>Tailor Resume</span>
-        </button>
-        <button class="btn btn-ghost btn-sm" id="cover-letter-btn">
-          ✉️ <span>Cover Letter</span>
-        </button>
+        <div class="action-row">
+          <button class="btn btn-ghost btn-sm" id="mark-applied" title="Mark as applied">
+            ✓ <span>Applied</span>
+          </button>
+          <button class="btn btn-primary btn-sm" id="tailor-btn">
+            ✨ <span>Tailor Resume</span>
+          </button>
+        </div>
+        <div class="action-row" style="margin-top: 4px;">
+          <button class="btn btn-ghost btn-sm" id="cover-letter-btn">
+            ✉️ <span>Cover Letter</span>
+          </button>
+          <button class="btn btn-ghost btn-sm" id="prep-btn" title="Prepare for Interview">
+            🎙️ <span>Prep</span>
+          </button>
+          <button class="btn btn-ghost btn-sm" id="outreach-btn" title="Recruiter Outreach">
+            📣 <span>Outreach</span>
+          </button>
+        </div>
       </div>
 
       <!-- Loading overlay -->

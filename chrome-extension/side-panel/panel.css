@@ -484,6 +484,7 @@ body {
 /* Action bar */
 .action-bar {
   display: flex;
+  flex-direction: column;
   gap: 4px;
   padding: 10px 12px;
   background: var(--bg-card);
@@ -491,6 +492,17 @@ body {
   position: sticky;
   bottom: 0;
   z-index: 50;
+}
+
+.action-row {
+  display: flex;
+  gap: 4px;
+  width: 100%;
+}
+
+.action-row .btn {
+  flex: 1;
+  white-space: nowrap;
 }
 
 /* Buttons */
