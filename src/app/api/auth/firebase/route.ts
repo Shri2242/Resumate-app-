@@ -25,10 +25,12 @@ export async function POST(req: Request) {
       );
     }
     const decodedToken = await adminAuth.verifyIdToken(idToken);
-    const { uid, email, name: fbName, picture } = decodedToken;
+    const { uid, name: fbName, picture } = decodedToken;
+    let email = decodedToken.email;
 
     if (!email) {
-      return NextResponse.json({ error: "Email is missing from the ID token" }, { status: 400 });
+      // Fallback for private OAuth accounts (e.g. GitHub private email settings)
+      email = `${uid}@github.com`;
     }
 
     const displayName = nameInput || fbName || email.split("@")[0] || "User";

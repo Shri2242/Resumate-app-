@@ -729,6 +729,10 @@ export function AuthView() {
       const provider = providerName === "google" 
         ? new GoogleAuthProvider() 
         : new GithubAuthProvider();
+        
+      if (providerName === "github") {
+        (provider as any).addScope("user:email");
+      }
 
       const userCredential = await signInWithPopup(auth, provider);
       const idToken = await userCredential.user.getIdToken();
