@@ -506,15 +506,18 @@ export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
               {p.name || "Shrikant Jaiswal"}
             </h1>
             {p.title && (
-              <div style={{ fontSize: 14, color: "#2563eb", fontWeight: 600, marginTop: 4 }}>
+              <div
+                style={{ fontSize: 14, color: "#2563eb", fontWeight: 600, marginTop: 4 }}
+                {...editProps((v) => handleTextEdit("personalInfo", "title", v))}
+              >
                 {p.title}
               </div>
             )}
             <div style={{ fontSize: 11, color: "#64748b", marginTop: 6, display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "4px 10px" }}>
-              {p.email && <span>{p.email}</span>}
-              {p.phone && <span>| &nbsp;{p.phone}</span>}
-              {p.linkedin && <span>| &nbsp;{p.linkedin}</span>}
-              {p.portfolio && <span>| &nbsp;{p.portfolio}</span>}
+              {p.email && <span {...editProps((v) => handleTextEdit("personalInfo", "email", v))}>{p.email}</span>}
+              {p.phone && <span>| &nbsp;<span {...editProps((v) => handleTextEdit("personalInfo", "phone", v))}>{p.phone}</span></span>}
+              {p.linkedin && <span>| &nbsp;<span {...editProps((v) => handleTextEdit("personalInfo", "linkedin", v))}>{p.linkedin}</span></span>}
+              {p.portfolio && <span>| &nbsp;<span {...editProps((v) => handleTextEdit("personalInfo", "portfolio", v))}>{p.portfolio}</span></span>}
             </div>
             <div style={{ height: 2, background: "#2563eb", marginTop: 12 }} />
           </header>
@@ -543,13 +546,17 @@ export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
                 <div key={expIdx} style={{ marginBottom: 12 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
                     <div>
-                      <strong style={{ color: "#0f172a", fontSize: 13.5 }}>{e.title} - {e.company}</strong>
+                      <strong style={{ color: "#0f172a", fontSize: 13.5 }} {...editProps((v) => handleExperienceEdit(expIdx, "title", v))}>{e.title}</strong>
+                      <span style={{ color: "#0f172a", fontSize: 13.5 }}> - </span>
+                      <strong style={{ color: "#0f172a", fontSize: 13.5 }} {...editProps((v) => handleExperienceEdit(expIdx, "company", v))}>{e.company}</strong>
                     </div>
                     <span style={{ fontSize: 12, color: "#64748b", fontWeight: 500 }}>
-                      {[e.startDate, e.current ? "Present" : e.endDate].filter(Boolean).join(" - ")}
+                      <span {...editProps((v) => handleExperienceEdit(expIdx, "startDate", v))}>{e.startDate || "Start Date"}</span>
+                      <span> - </span>
+                      <span {...editProps((v) => handleExperienceEdit(expIdx, "endDate", v))}>{e.current ? "Present" : (e.endDate || "End Date")}</span>
                     </span>
                   </div>
-                  {e.location && <div style={{ fontSize: 11, color: "#64748b", marginBottom: 4 }}>{e.location}</div>}
+                  {e.location && <div style={{ fontSize: 11, color: "#64748b", marginBottom: 4 }} {...editProps((v) => handleExperienceEdit(expIdx, "location", v))}>{e.location}</div>}
                   {e.bulletPoints?.length > 0 && (
                     <ul style={{ margin: "4px 0 0 0", paddingLeft: 16, listStyleType: "none" }}>
                       {e.bulletPoints.map((b, bulletIdx) => {
@@ -582,10 +589,14 @@ export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
               {content.education.map((e, idx) => (
                 <div key={idx} style={{ marginBottom: 6 }}>
                   <div style={{ display: "flex", justifyContent: "space-between" }}>
-                    <strong style={{ color: "#0f172a" }}>{e.degree} - {e.institution}</strong>
-                    <span style={{ fontSize: 12, color: "#64748b" }}>{e.graduationDate}</span>
+                    <strong style={{ color: "#0f172a" }}>
+                      <span {...editProps((v) => handleEducationEdit(idx, "degree", v))}>{e.degree}</span>
+                      <span> - </span>
+                      <span {...editProps((v) => handleEducationEdit(idx, "institution", v))}>{e.institution}</span>
+                    </strong>
+                    <span style={{ fontSize: 12, color: "#64748b" }} {...editProps((v) => handleEducationEdit(idx, "graduationDate", v))}>{e.graduationDate || "Graduation Date"}</span>
                   </div>
-                  {e.location && <div style={{ fontSize: 11, color: "#64748b" }}>{e.location}</div>}
+                  {e.location && <div style={{ fontSize: 11, color: "#64748b" }} {...editProps((v) => handleEducationEdit(idx, "location", v))}>{e.location}</div>}
                 </div>
               ))}
             </section>
@@ -599,7 +610,7 @@ export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
                 {content.skills.technical?.length > 0 && (
                   <div>
                     <strong style={{ color: "#0f172a" }}>Technical Skills: &nbsp;</strong>
-                    <span style={{ color: "#334155" }}>
+                    <span style={{ color: "#334155" }} {...editProps((v) => handleSkillsEdit("technical", v))}>
                       {content.skills.technical.join(", ")}
                     </span>
                   </div>
@@ -607,7 +618,7 @@ export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
                 {content.skills.soft?.length > 0 && (
                   <div>
                     <strong style={{ color: "#0f172a" }}>Soft Skills: &nbsp;</strong>
-                    <span style={{ color: "#334155" }}>
+                    <span style={{ color: "#334155" }} {...editProps((v) => handleSkillsEdit("soft", v))}>
                       {content.skills.soft.join(", ")}
                     </span>
                   </div>
@@ -662,10 +673,10 @@ export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
                 Contacts
               </h3>
               <div style={{ fontSize: 11, color: "#334155", display: "grid", gap: 6 }}>
-                {p.phone && <div><strong style={{ color: "#64748b" }}>Phone</strong><br/>{p.phone}</div>}
-                {p.email && <div><strong style={{ color: "#64748b" }}>Email</strong><br/>{p.email}</div>}
-                {p.linkedin && <div><strong style={{ color: "#64748b" }}>LinkedIn</strong><br/>{p.linkedin}</div>}
-                {p.portfolio && <div><strong style={{ color: "#64748b" }}>Website</strong><br/>{p.portfolio}</div>}
+                {p.phone && <div><strong style={{ color: "#64748b" }}>Phone</strong><br/><span {...editProps((v) => handleTextEdit("personalInfo", "phone", v))}>{p.phone}</span></div>}
+                {p.email && <div><strong style={{ color: "#64748b" }}>Email</strong><br/><span {...editProps((v) => handleTextEdit("personalInfo", "email", v))}>{p.email}</span></div>}
+                {p.linkedin && <div><strong style={{ color: "#64748b" }}>LinkedIn</strong><br/><span {...editProps((v) => handleTextEdit("personalInfo", "linkedin", v))}>{p.linkedin}</span></div>}
+                {p.portfolio && <div><strong style={{ color: "#64748b" }}>Website</strong><br/><span {...editProps((v) => handleTextEdit("personalInfo", "portfolio", v))}>{p.portfolio}</span></div>}
               </div>
             </div>
 
@@ -691,7 +702,7 @@ export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
                     <h4 style={{ fontSize: 10.5, fontWeight: 700, textTransform: "uppercase", color: "#64748b", marginBottom: 4 }}>
                       Soft Skills
                     </h4>
-                    <div style={{ fontSize: 11, color: "#475569", lineHeight: 1.4 }}>
+                    <div style={{ fontSize: 11, color: "#475569", lineHeight: 1.4 }} {...editProps((v) => handleSkillsEdit("soft", v))}>
                       {content.skills.soft.join(", ")}
                     </div>
                   </div>
@@ -711,8 +722,13 @@ export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
                 </h2>
                 {content.education.map((e, idx) => (
                   <div key={idx} style={{ marginBottom: 8 }}>
-                    <div style={{ fontSize: 14, fontWeight: 700, color: "#0f172a" }}>{e.institution}</div>
-                    <div style={{ fontSize: 11.5, color: "#64748b" }}>{e.degree} {e.graduationDate && `| ${e.graduationDate}`}</div>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: "#0f172a" }} {...editProps((v) => handleEducationEdit(idx, "institution", v))}>{e.institution}</div>
+                    <div style={{ fontSize: 11.5, color: "#64748b" }}>
+                      <span {...editProps((v) => handleEducationEdit(idx, "degree", v))}>{e.degree}</span>
+                      {e.graduationDate && (
+                        <span> | <span {...editProps((v) => handleEducationEdit(idx, "graduationDate", v))}>{e.graduationDate}</span></span>
+                      )}
+                    </div>
                   </div>
                 ))}
               </section>
@@ -727,9 +743,16 @@ export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
                 </h2>
                 {content.experiences.map((e, expIdx) => (
                   <div key={expIdx} style={{ marginBottom: 14 }}>
-                    <div style={{ fontSize: 14, fontWeight: 700, color: "#0f172a" }}>{e.title}</div>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: "#0f172a" }} {...editProps((v) => handleExperienceEdit(expIdx, "title", v))}>{e.title}</div>
                     <div style={{ fontSize: 11.5, color: "#64748b", marginBottom: 4 }}>
-                      {e.company} {e.location && `| ${e.location}`} | {[e.startDate, e.current ? "Present" : e.endDate].filter(Boolean).join(" - ")}
+                      <span {...editProps((v) => handleExperienceEdit(expIdx, "company", v))}>{e.company}</span>
+                      {e.location && (
+                        <span> | <span {...editProps((v) => handleExperienceEdit(expIdx, "location", v))}>{e.location}</span></span>
+                      )}
+                      <span> | </span>
+                      <span {...editProps((v) => handleExperienceEdit(expIdx, "startDate", v))}>{e.startDate || "Start Date"}</span>
+                      <span> - </span>
+                      <span {...editProps((v) => handleExperienceEdit(expIdx, "endDate", v))}>{e.current ? "Present" : (e.endDate || "End Date")}</span>
                     </div>
                     {e.bulletPoints?.length > 0 && (
                       <ul style={{ margin: 0, paddingLeft: 16, listStyleType: "none" }}>
@@ -804,9 +827,9 @@ export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
               {p.name || "Tesla Zhang"}
             </h1>
             <div style={{ fontSize: 11, color: "#334155", marginTop: 4, display: "flex", flexWrap: "wrap", gap: "4px 12px" }}>
-              {p.email && <span>{p.email}</span>}
-              {p.portfolio && <span>• &nbsp;{p.portfolio}</span>}
-              {p.linkedin && <span>• &nbsp;{p.linkedin}</span>}
+              {p.email && <span {...editProps((v) => handleTextEdit("personalInfo", "email", v))}>{p.email}</span>}
+              {p.portfolio && <span>• &nbsp;<span {...editProps((v) => handleTextEdit("personalInfo", "portfolio", v))}>{p.portfolio}</span></span>}
+              {p.linkedin && <span>• &nbsp;<span {...editProps((v) => handleTextEdit("personalInfo", "linkedin", v))}>{p.linkedin}</span></span>}
             </div>
             <div style={{ borderBottom: "1px solid #000", marginTop: 8 }} />
           </header>
@@ -821,8 +844,15 @@ export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
               {content.education.map((e, idx) => (
                 <div key={idx} style={{ marginBottom: 6 }}>
                   <div style={{ display: "flex", justifyContent: "space-between" }}>
-                    <div><strong>{e.degree}</strong> at <strong>{e.institution}</strong> {e.location && `, ${e.location}`}</div>
-                    <div style={{ fontSize: 11.5, color: "#475569" }}>{e.graduationDate}</div>
+                    <div>
+                      <strong {...editProps((v) => handleEducationEdit(idx, "degree", v))}>{e.degree}</strong>
+                      <span> at </span>
+                      <strong {...editProps((v) => handleEducationEdit(idx, "institution", v))}>{e.institution}</strong>
+                      {e.location && (
+                        <span>, <span {...editProps((v) => handleEducationEdit(idx, "location", v))}>{e.location}</span></span>
+                      )}
+                    </div>
+                    <div style={{ fontSize: 11.5, color: "#475569" }} {...editProps((v) => handleEducationEdit(idx, "graduationDate", v))}>{e.graduationDate || "Graduation Date"}</div>
                   </div>
                 </div>
               ))}
@@ -839,10 +869,19 @@ export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
               {content.experiences.map((e, expIdx) => (
                 <div key={expIdx} style={{ marginBottom: 8 }}>
                   <div style={{ display: "flex", justifyContent: "space-between" }}>
-                    <div><strong>{e.company}</strong>, {e.location || "Remote"}</div>
-                    <div style={{ fontSize: 11.5, color: "#475569" }}>{[e.startDate, e.current ? "Present" : e.endDate].filter(Boolean).join(" - ")}</div>
+                    <div>
+                      <strong {...editProps((v) => handleExperienceEdit(expIdx, "company", v))}>{e.company}</strong>
+                      {e.location && (
+                        <span>, <span {...editProps((v) => handleExperienceEdit(expIdx, "location", v))}>{e.location}</span></span>
+                      )}
+                    </div>
+                    <div style={{ fontSize: 11.5, color: "#475569" }}>
+                      <span {...editProps((v) => handleExperienceEdit(expIdx, "startDate", v))}>{e.startDate || "Start Date"}</span>
+                      <span> - </span>
+                      <span {...editProps((v) => handleExperienceEdit(expIdx, "endDate", v))}>{e.current ? "Present" : (e.endDate || "End Date")}</span>
+                    </div>
                   </div>
-                  <div style={{ fontStyle: "italic", fontSize: 11.5, color: "#334155", marginBottom: 2 }}>{e.title}</div>
+                  <div style={{ fontStyle: "italic", fontSize: 11.5, color: "#334155", marginBottom: 2 }} {...editProps((v) => handleExperienceEdit(expIdx, "title", v))}>{e.title}</div>
                   {e.bulletPoints?.length > 0 && (
                     <ul style={{ margin: 0, paddingLeft: 16, listStyleType: "disc" }}>
                       {e.bulletPoints.map((b, bulletIdx) => {
@@ -872,9 +911,9 @@ export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
                 Skills
               </h2>
               <ul style={{ margin: 0, paddingLeft: 16, listStyleType: "disc", fontSize: 12 }}>
-                {content.skills.technical?.length > 0 && <li><strong>Technical Skills:</strong> {content.skills.technical.join(", ")}</li>}
-                {content.skills.tools?.length > 0 && <li><strong>Tools &amp; Platforms:</strong> {content.skills.tools.join(", ")}</li>}
-                {content.skills.soft?.length > 0 && <li><strong>Soft Skills:</strong> {content.skills.soft.join(", ")}</li>}
+                {content.skills.technical?.length > 0 && <li><strong>Technical Skills:</strong> <span {...editProps((v) => handleSkillsEdit("technical", v))}>{content.skills.technical.join(", ")}</span></li>}
+                {content.skills.tools?.length > 0 && <li><strong>Tools &amp; Platforms:</strong> <span {...editProps((v) => handleSkillsEdit("tools", v))}>{content.skills.tools.join(", ")}</span></li>}
+                {content.skills.soft?.length > 0 && <li><strong>Soft Skills:</strong> <span {...editProps((v) => handleSkillsEdit("soft", v))}>{content.skills.soft.join(", ")}</span></li>}
               </ul>
             </section>
           )}
@@ -907,10 +946,10 @@ export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
           </h1>
           <div style={{ borderBottom: "1.5px solid #000", marginTop: 6, marginBottom: 6 }} />
           <div style={{ fontSize: 11, color: "#1e293b", display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "4px 12px" }}>
-            {p.location && <span>{p.location}</span>}
-            {p.phone && <span>| &nbsp;{p.phone}</span>}
-            {p.email && <span>| &nbsp;{p.email}</span>}
-            {p.linkedin && <span>| &nbsp;{p.linkedin}</span>}
+            {p.location && <span {...editProps((v) => handleTextEdit("personalInfo", "location", v))}>{p.location}</span>}
+            {p.phone && <span>| &nbsp;<span {...editProps((v) => handleTextEdit("personalInfo", "phone", v))}>{p.phone}</span></span>}
+            {p.email && <span>| &nbsp;<span {...editProps((v) => handleTextEdit("personalInfo", "email", v))}>{p.email}</span></span>}
+            {p.linkedin && <span>| &nbsp;<span {...editProps((v) => handleTextEdit("personalInfo", "linkedin", v))}>{p.linkedin}</span></span>}
           </div>
         </header>
 
@@ -922,7 +961,7 @@ export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
               SUMMARY
             </h2>
             <ul style={{ margin: 0, paddingLeft: 16, listStyleType: "disc", fontSize: 12 }}>
-              <li>{content.summary}</li>
+              <li {...editProps((v) => handleTextEdit("summary", "", v))}>{content.summary}</li>
             </ul>
           </section>
         )}
@@ -936,13 +975,13 @@ export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
             </h2>
             <ul style={{ margin: 0, paddingLeft: 16, listStyleType: "disc", fontSize: 12 }}>
               {content.skills.technical?.length > 0 && (
-                <li><strong>Technical Skills:</strong> {content.skills.technical.join(", ")}</li>
+                <li><strong>Technical Skills:</strong> <span {...editProps((v) => handleSkillsEdit("technical", v))}>{content.skills.technical.join(", ")}</span></li>
               )}
               {content.skills.tools?.length > 0 && (
-                <li><strong>Tools &amp; Software:</strong> {content.skills.tools.join(", ")}</li>
+                <li><strong>Tools &amp; Software:</strong> <span {...editProps((v) => handleSkillsEdit("tools", v))}>{content.skills.tools.join(", ")}</span></li>
               )}
               {content.skills.soft?.length > 0 && (
-                <li><strong>Soft Skills:</strong> {content.skills.soft.join(", ")}</li>
+                <li><strong>Soft Skills:</strong> <span {...editProps((v) => handleSkillsEdit("soft", v))}>{content.skills.soft.join(", ")}</span></li>
               )}
             </ul>
           </section>
@@ -958,12 +997,16 @@ export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
             {content.experiences.map((e, expIdx) => (
               <div key={expIdx} style={{ marginBottom: 10 }}>
                 <div style={{ display: "flex", justifyContent: "space-between" }}>
-                  <strong style={{ fontSize: 13 }}>{e.company}</strong>
-                  <span style={{ fontSize: 12, fontWeight: 700 }}>{e.location}</span>
+                  <strong style={{ fontSize: 13 }} {...editProps((v) => handleExperienceEdit(expIdx, "company", v))}>{e.company}</strong>
+                  <span style={{ fontSize: 12, fontWeight: 700 }} {...editProps((v) => handleExperienceEdit(expIdx, "location", v))}>{e.location}</span>
                 </div>
                 <div style={{ display: "flex", justifyContent: "space-between", fontStyle: "italic", fontSize: 12, color: "#334155", marginBottom: 3 }}>
-                  <span>{e.title}</span>
-                  <span>{[e.startDate, e.current ? "present" : e.endDate].filter(Boolean).join(" to ")}</span>
+                  <span {...editProps((v) => handleExperienceEdit(expIdx, "title", v))}>{e.title}</span>
+                  <span>
+                    <span {...editProps((v) => handleExperienceEdit(expIdx, "startDate", v))}>{e.startDate || "Start Date"}</span>
+                    <span> to </span>
+                    <span {...editProps((v) => handleExperienceEdit(expIdx, "endDate", v))}>{e.current ? "present" : (e.endDate || "End Date")}</span>
+                  </span>
                 </div>
                 {e.bulletPoints?.length > 0 && (
                   <ul style={{ margin: 0, paddingLeft: 16, listStyleType: "disc" }}>
@@ -996,7 +1039,12 @@ export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
             <ul style={{ margin: 0, paddingLeft: 16, listStyleType: "disc", fontSize: 12 }}>
               {content.education.map((e, idx) => (
                 <li key={idx}>
-                  <strong>{e.degree}</strong>, {e.institution}{e.graduationDate && `, ${e.graduationDate}`}
+                  <strong {...editProps((v) => handleEducationEdit(idx, "degree", v))}>{e.degree}</strong>
+                  <span>, </span>
+                  <span {...editProps((v) => handleEducationEdit(idx, "institution", v))}>{e.institution}</span>
+                  {e.graduationDate && (
+                    <span>, <span {...editProps((v) => handleEducationEdit(idx, "graduationDate", v))}>{e.graduationDate}</span></span>
+                  )}
                 </li>
               ))}
             </ul>
