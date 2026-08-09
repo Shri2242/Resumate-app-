@@ -233,10 +233,14 @@ export interface ParsedResume {
 
 export async function parseResume(text: string): Promise<ParsedResume> {
   const truncated = text.slice(0, 12000);
-  return chatJson<ParsedResume>(
+  const result = await chatJson<ParsedResume>(
     PARSE_SYSTEM,
     `Parse the following resume text into structured JSON.\n\nRESUME TEXT:\n${truncated}`
   );
+  if (result && result.skills) {
+    result.skills = recategorizeSkills(result.skills);
+  }
+  return result;
 }
 
 // ---------- Job Extraction ----------
@@ -490,7 +494,7 @@ export async function tailorResume(
     })
   );
   try {
-    return await chatJson<TailorResult>(
+    const result = await chatJson<TailorResult>(
       TAILOR_SYSTEM,
       `Tailoring aggressiveness: ${aggressiveness}.\n\nCANDIDATE PROFILE:\n${JSON.stringify(profileDigest)}\n\nJOB:\n${JSON.stringify(job)}\n\nATS ANALYSIS:\n${JSON.stringify({
         overall: analysis.overall,
@@ -502,6 +506,10 @@ export async function tailorResume(
         whyStrongMatch: analysis.whyStrongMatch,
       })}`
     );
+    if (result && result.tailored && result.tailored.skills) {
+      result.tailored.skills = recategorizeSkills(result.tailored.skills);
+    }
+    return result;
   } catch (err) {
     console.warn("[tailorResume] AI tailoring failed or timed out, using fallback tailor generator:", err);
     return fallbackTailorResume(profile, job, analysis);
@@ -1849,6 +1857,10 @@ function fallbackTailorResume(profile: Profile, job: JobData, analysis: MatchAna
     ? `Title updated to '${targetTitle}'. No additional modifications were made — no evidenced keyword gaps found in your profile.`
     : `Applied ${changes.length} targeted improvement${changes.length !== 1 ? "s" : ""} across: ${sectionsTouched.join(", ")}. All changes are backed by existing profile evidence.`;
 
+  if (tailored.skills) {
+    tailored.skills = recategorizeSkills(tailored.skills);
+  }
+
   return {
     tailored,
     changes,
@@ -1908,12 +1920,12 @@ function fallbackParseResume(text: string): ParsedResume {
         gpa: "",
       },
     ],
-    skills: {
+    skills: recategorizeSkills({
       technical: foundTech.length ? foundTech : ["SQL", "Python", "JavaScript"],
       soft: foundSoft.length ? foundSoft : ["Communication", "Leadership"],
       languages: ["English"],
       tools: foundTools.length ? foundTools : ["Jira", "Excel"],
-    },
+    }),
     projects: [],
     certifications: [],
     awards: [],
@@ -2002,4 +2014,59 @@ function fallbackRecommendJobs(profile: Profile): { recommendations: JobRecommen
       },
     ],
   };
+}
+
+export function recategorizeSkills(skills: { technical?: string[]; soft?: string[]; languages?: string[]; tools?: string[] }): {
+  technical: string[];
+  soft: string[];
+  languages: string[];
+  tools: string[];
+} {
+  const allSkills = new Set<string>();
+  
+  const addSkills = (arr?: string[]) => {
+    if (Array.isArray(arr)) {
+      arr.forEach(s => {
+        if (s && s.trim()) allSkills.add(s.trim());
+      });
+    }
+  };
+  
+  addSkills(skills.technical);
+  addSkills(skills.soft);
+  addSkills(skills.languages);
+  addSkills(skills.tools);
+
+  const technical: string[] = [];
+  const soft: string[] = [];
+  const languages: string[] = [];
+  const tools: string[] = [];
+
+  const softLower = new Set([
+    "communication", "leadership", "problem solving", "cross-functional", "collaboration", "teamwork", "adaptability",
+    "critical thinking", "time management", "interpersonal", "negotiation", "presentation", "public speaking",
+    "mentoring", "active listening", "empathy", "creativity", "decision making", "conflict resolution",
+    "stakeholder management", "strategic thinking", "self-starter", "influence", "cross-functional collaboration",
+    "verbal communication", "written communication", "emotional intelligence", "team management", "mentorship",
+    "people management", "relationship building", "active listener", "creative thinking", "organizational skills"
+  ]);
+
+  allSkills.forEach(skill => {
+    const lower = skill.toLowerCase().trim();
+    
+    // Check if it's a soft skill
+    const isSoft = Array.from(softLower).some(s => 
+      lower === s || 
+      lower.includes(s)
+    );
+    
+    if (isSoft) {
+      soft.push(skill);
+    } else {
+      // Everything else (languages, databases, programming, tools, technologies, domain concepts) goes to technical skills
+      technical.push(skill);
+    }
+  });
+
+  return { technical, soft, languages, tools };
 }

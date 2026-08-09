@@ -142,28 +142,28 @@ export function OverviewView() {
   return (
     <div className="space-y-6">
       {/* Hero */}
-      <div className="animate-gradient relative overflow-hidden rounded-xl bg-gradient-to-br from-primary to-blue-700 p-6 text-primary-foreground shadow-lifted sm:p-8">
-        <div className="absolute -right-12 -top-12 h-48 w-48 rounded-full bg-white/10 blur-2xl" />
-        <div className="absolute -bottom-16 -left-8 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
+      <div className="animate-gradient relative overflow-hidden rounded-2xl bg-gradient-to-r from-violet-600 via-indigo-600 to-blue-600 p-6 text-primary-foreground shadow-xl sm:p-8">
+        <div className="absolute -right-12 -top-12 h-48 w-48 rounded-full bg-white/10 blur-2xl animate-pulse" style={{ animationDuration: "6s" }} />
+        <div className="absolute -bottom-16 -left-8 h-40 w-40 rounded-full bg-white/10 blur-2xl animate-pulse" style={{ animationDuration: "8s" }} />
         <div className="absolute right-1/4 top-0 h-32 w-32 rounded-full bg-white/5 blur-3xl" />
         <div className="relative animate-slide-up">
           <div className="flex items-center gap-2 mb-2">
-            <Sparkles className="h-5 w-5" />
-            <span className="text-sm font-medium opacity-90">Welcome back</span>
+            <Sparkles className="h-5 w-5 text-amber-300 animate-spin-slow" />
+            <span className="text-sm font-semibold opacity-90 tracking-wide uppercase">Welcome back</span>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+          <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl lg:text-4xl text-pretty leading-none">
             Land your next role faster
           </h1>
-          <p className="mt-2 max-w-xl text-sm opacity-90">
+          <p className="mt-2.5 max-w-xl text-sm opacity-90 leading-relaxed text-pretty">
             Paste any job description, get an instant ATS match score, tailor your
             resume in seconds, and export an ATS-friendly document — all from one
             structured master profile.
           </p>
-          <div className="mt-5 flex flex-wrap gap-3">
+          <div className="mt-6 flex flex-wrap gap-3">
             <Button
               size="lg"
               variant="secondary"
-              className="gap-2"
+              className="gap-2 font-bold shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5 active:translate-y-0"
               onClick={() => setView("analyze")}
             >
               <Plus className="h-4 w-4" /> New Job Analysis
@@ -171,7 +171,7 @@ export function OverviewView() {
             <Button
               size="lg"
               variant="outline"
-              className="gap-2 border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+              className="gap-2 border-white/30 bg-white/10 text-white font-bold hover:bg-white/25 hover:text-white transition-all transform hover:-translate-y-0.5 active:translate-y-0"
               onClick={() => setView("resume")}
             >
               <FileText className="h-4 w-4" /> Edit Master Resume
@@ -447,10 +447,10 @@ function StatCard({
     rose: "bg-rose-100 text-rose-600",
   };
   return (
-    <Card className="hover-lift overflow-hidden shadow-card transition-shadow hover:shadow-lifted">
+    <Card className="overflow-hidden border-slate-200/60 dark:border-slate-800 shadow-sm transition-all duration-300 hover:-translate-y-1.5 hover:shadow-lg hover:border-primary/20 dark:hover:border-primary/30">
       <CardContent className="p-5">
         <div className="flex items-center justify-between">
-          <div className={`flex h-10 w-10 items-center justify-center rounded-lg shadow-soft ${tones[tone]}`}>
+          <div className={`flex h-10 w-10 items-center justify-center rounded-lg shadow-soft transition-transform duration-300 group-hover:scale-110 ${tones[tone]}`}>
             {icon}
           </div>
         </div>
@@ -488,13 +488,13 @@ function QuickAction({
   return (
     <button
       onClick={onClick}
-      className="flex w-full items-center gap-3 rounded-lg border bg-card px-3 py-2.5 text-left text-sm font-medium transition-colors hover:border-primary/40 hover:bg-muted/50"
+      className="group flex w-full items-center gap-3 rounded-lg border bg-card px-3 py-2.5 text-left text-sm font-medium transition-all duration-300 hover:border-primary/40 hover:bg-muted/30 hover:translate-x-1"
     >
-      <span className="flex h-8 w-8 items-center justify-center rounded-md bg-primary/10 text-primary">
+      <span className="flex h-8 w-8 items-center justify-center rounded-md bg-primary/10 text-primary transition-transform duration-300 group-hover:scale-105">
         {icon}
       </span>
       {label}
-      <ArrowRight className="ml-auto h-3.5 w-3.5 text-muted-foreground" />
+      <ArrowRight className="ml-auto h-3.5 w-3.5 text-muted-foreground transition-transform duration-300 group-hover:translate-x-1 group-hover:text-primary" />
     </button>
   );
 }

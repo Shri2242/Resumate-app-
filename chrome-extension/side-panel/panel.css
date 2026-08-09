@@ -48,12 +48,14 @@ body {
   font-size: 14px;
   line-height: 1.5;
   width: 100%;
+  height: 100vh;
+  overflow: hidden;
 }
 
 #app {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
+  height: 100vh;
 }
 
 /* Header */
@@ -1678,3 +1680,143 @@ body {
   color: var(--text-dim);
   margin-top: 2px;
 }
+
+/* ---------- 15. Tabs Navigation Layout ---------- */
+.tabs-nav {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-card);
+  position: sticky;
+  top: 0px; /* Under the header */
+  z-index: 90;
+  width: 100%;
+}
+
+.tab-btn {
+  flex: 1;
+  padding: 10px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.tab-btn:hover {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+
+.tab-btn.active {
+  color: var(--primary);
+  border-bottom-color: var(--primary);
+}
+
+/* Tab contents and hidden states */
+.tab-content-pane {
+  display: block;
+}
+
+.hidden-pane {
+  display: none !important;
+}
+
+/* Override fixed action-bar class for tabs design */
+.action-bar {
+  display: none !important;
+}
+
+/* ---------- 16. Action Menu Grid/Cards ---------- */
+.actions-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+
+.action-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px;
+  transition: all 0.2s ease;
+}
+
+.action-card:hover {
+  border-color: var(--primary);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+}
+
+.action-icon {
+  font-size: 20px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.action-details {
+  flex: 1;
+  min-width: 0;
+}
+
+.action-details h4 {
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 3px;
+}
+
+.action-details p {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.45;
+  margin-bottom: 8px;
+}
+
+.action-details .btn {
+  width: 100%;
+  display: inline-flex;
+  justify-content: center;
+}
+
+/* ---------- 17. Match Sticky Actions ---------- */
+.analysis-results {
+  padding-bottom: 80px !important; /* Safe space to prevent content from being covered by fixed actions bar */
+}
+
+.match-sticky-actions {
+  position: fixed;
+  bottom: 0px;
+  left: 0px;
+  right: 0px;
+  background: var(--bg-card);
+  border-top: 1px solid var(--border);
+  padding: 12px 16px;
+  display: flex;
+  gap: 12px;
+  z-index: 150;
+  box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.12);
+  box-sizing: border-box;
+}
+
+.match-sticky-actions .btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  height: 38px;
+}
+

@@ -282,8 +282,8 @@ function SortableCard({
       ref={setNodeRef}
       style={style}
       className={[
-        "group relative rounded-lg border bg-card p-3 sm:p-4 transition-shadow",
-        isDragging ? "ring-2 ring-primary shadow-lg" : "shadow-sm",
+        "group relative rounded-lg border bg-card p-3 sm:p-4 transition-all duration-300",
+        isDragging ? "ring-2 ring-primary bg-primary/5 shadow-md border-primary/20 scale-[1.01]" : "shadow-sm border-slate-200/60 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700",
       ].join(" ")}
     >
       <div className="flex items-start gap-2">
@@ -551,8 +551,8 @@ function SortableSection({
       ref={setNodeRef}
       style={style}
       className={[
-        "rounded-xl transition-shadow",
-        isDragging ? "ring-2 ring-primary shadow-lg" : "",
+        "rounded-xl transition-all duration-300",
+        isDragging ? "ring-2 ring-primary bg-primary/5 shadow-md border-primary/20 scale-[1.01]" : "",
       ].join(" ")}
     >
       <Card className="overflow-hidden py-0">

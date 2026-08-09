@@ -22,6 +22,8 @@ function resetAnalysisUI() {
   }
   document.getElementById("company-reviews-section")?.classList.add("hidden");
   document.getElementById("company-intelligence-section")?.classList.add("hidden");
+  document.getElementById("company-intel-placeholder")?.classList.remove("hidden");
+  document.getElementById("match-sticky-actions")?.classList.add("hidden");
   analysisResult = null;
   tailorResult = null;
   coverLetterResult = null;
@@ -216,6 +218,7 @@ async function handleAnalyze() {
   analysisInProgress = true;
   showLoading("Extracting job requirements…");
   document.getElementById("analyze-btn").disabled = true;
+  document.getElementById("match-sticky-actions")?.classList.add("hidden");
 
   try {
     loadingTimeouts.push(setTimeout(() => showLoading("Comparing with your resume…"), 1500));
@@ -231,6 +234,7 @@ async function handleAnalyze() {
     analysisResult = result;
     renderAnalysis(result);
     document.getElementById("analysis-results").classList.remove("hidden");
+    document.getElementById("match-sticky-actions")?.classList.remove("hidden");
     document.getElementById("analyze-btn").textContent = "Re-analyze";
 
     const compName = currentJob.company || result.job?.company || "Target Company";
@@ -940,6 +944,7 @@ function saveManualJob() {
   analysisResult = null;
   tailorResult = null;
   document.getElementById("analysis-results").classList.add("hidden");
+  document.getElementById("match-sticky-actions")?.classList.add("hidden");
 
   closeManualDialog();
   renderJob(currentJob);
@@ -984,6 +989,29 @@ function addListener(id, event, handler) {
 }
 
 function setupButtons() {
+  // Tab Switching logic
+  const tabButtons = document.querySelectorAll(".tab-btn");
+  const tabPanes = document.querySelectorAll(".tab-content-pane");
+
+  tabButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const tabId = btn.getAttribute("data-tab");
+      
+      // Toggle active states on tab buttons
+      tabButtons.forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      
+      // Toggle visibility on content panes
+      tabPanes.forEach((pane) => {
+        if (pane.id === `tab-content-${tabId}`) {
+          pane.classList.remove("hidden-pane");
+        } else {
+          pane.classList.add("hidden-pane");
+        }
+      });
+    });
+  });
+
   addListener("analyze-btn", "click", handleAnalyze);
   addListener("tailor-btn", "click", handleTailor);
   addListener("cover-letter-btn", "click", () => {
@@ -1127,6 +1155,7 @@ async function fetchCompanyIntelligence(company, jobTitle, jobDescription) {
   if (!section) return;
 
   section.classList.remove("hidden");
+  document.getElementById("company-intel-placeholder")?.classList.add("hidden");
   skeleton.classList.remove("hidden");
   content.classList.add("hidden");
   badge.textContent = "Researching…";

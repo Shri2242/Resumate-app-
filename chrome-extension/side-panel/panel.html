@@ -65,10 +65,18 @@
         <p id="job-company" class="job-company">—</p>
         <p id="job-meta" class="job-meta"></p>
       </div>
+      <!-- Tabs Navigation -->
+      <div class="tabs-nav">
+        <button class="tab-btn active" data-tab="match" type="button">🎯 Match</button>
+        <button class="tab-btn" data-tab="company" type="button">🏢 Company</button>
+        <button class="tab-btn" data-tab="actions" type="button">⚡ Actions</button>
+      </div>
 
-      <!-- Keyword Match Gauge -->
-      <div class="match-section">
-        <div class="match-gauge-container">
+      <!-- Tab 1: Match details -->
+      <div id="tab-content-match" class="tab-content-pane">
+        <!-- Keyword Match Gauge -->
+        <div class="match-section">
+          <div class="match-gauge-container">
           <svg class="match-gauge" viewBox="0 0 120 120">
             <circle class="gauge-bg" cx="60" cy="60" r="52" />
             <circle class="gauge-fill" id="gauge-fill" cx="60" cy="60" r="52" />
@@ -242,10 +250,30 @@
           </p>
           <div id="optional-missing-list" class="missing-list"></div>
         </div>
+      </div> <!-- End of analysis-results -->
+      
+      <!-- Sticky Match Actions Footer -->
+      <div id="match-sticky-actions" class="match-sticky-actions hidden">
+        <button class="btn btn-primary" id="tailor-btn">
+          ✨ Tailor Resume
+        </button>
+        <button class="btn btn-ghost" id="cover-letter-btn">
+          ✉️ Cover Letter
+        </button>
       </div>
+    </div> <!-- End of Tab 1: Match details -->
 
-      <!-- 🏢 AI Company Intelligence Section -->
-      <div id="company-intelligence-section" class="ci-container hidden">
+      <!-- Tab 2: Company details -->
+      <div id="tab-content-company" class="tab-content-pane hidden-pane">
+        <!-- Placeholder when not analyzed -->
+        <div id="company-intel-placeholder" class="no-job" style="padding: 40px 24px;">
+          <div class="no-job-icon" style="opacity: 0.8; font-size: 48px; margin-bottom: 12px;">🏢</div>
+          <h2 style="font-size: 16px; margin-bottom: 8px;">Research Company</h2>
+          <p style="font-size: 12px; color: var(--text-muted); max-width: 240px; margin: 0 auto; line-height: 1.45;">Click <strong>Analyze Job</strong> on the Match tab to automatically research this company and detect insights.</p>
+        </div>
+
+        <!-- 🏢 AI Company Intelligence Section -->
+        <div id="company-intelligence-section" class="ci-container hidden">
         <div class="ci-header" id="ci-header">
           <div class="ci-title-group">
             <span class="ci-icon">🏢</span>
@@ -413,30 +441,41 @@
 
           </div>
         </div>
-      </div>
+      </div> <!-- End of company-intelligence-section -->
+    </div> <!-- End of Tab 2: Company details -->
 
-      <!-- Action buttons (always visible when job detected) -->
-      <div class="action-bar" id="action-bar">
-        <div class="action-row">
-          <button class="btn btn-ghost btn-sm" id="mark-applied" title="Mark as applied">
-            ✓ <span>Applied</span>
-          </button>
-          <button class="btn btn-primary btn-sm" id="tailor-btn">
-            ✨ <span>Tailor Resume</span>
-          </button>
+      <!-- Tab 3: Actions -->
+      <div id="tab-content-actions" class="tab-content-pane hidden-pane">
+        <div class="actions-menu">
+
+          <div class="action-card">
+            <span class="action-icon">🎙️</span>
+            <div class="action-details">
+              <h4>Interview Prep</h4>
+              <p>Prepare with custom, AI-predicted interview Q&As for this role.</p>
+              <button class="btn btn-ghost" id="prep-btn">Start Prep</button>
+            </div>
+          </div>
+
+          <div class="action-card">
+            <span class="action-icon">📣</span>
+            <div class="action-details">
+              <h4>Recruiter Outreach</h4>
+              <p>Draft a short message to contact hiring managers on LinkedIn.</p>
+              <button class="btn btn-ghost" id="outreach-btn">Outreach Draft</button>
+            </div>
+          </div>
+
+          <div class="action-card">
+            <span class="action-icon">✓</span>
+            <div class="action-details">
+              <h4>Mark as Applied</h4>
+              <p>Track this opportunity in your dashboard application list.</p>
+              <button class="btn btn-ghost" id="mark-applied">Mark Applied</button>
+            </div>
+          </div>
         </div>
-        <div class="action-row" style="margin-top: 4px;">
-          <button class="btn btn-ghost btn-sm" id="cover-letter-btn">
-            ✉️ <span>Cover Letter</span>
-          </button>
-          <button class="btn btn-ghost btn-sm" id="prep-btn" title="Prepare for Interview">
-            🎙️ <span>Prep</span>
-          </button>
-          <button class="btn btn-ghost btn-sm" id="outreach-btn" title="Recruiter Outreach">
-            📣 <span>Outreach</span>
-          </button>
-        </div>
-      </div>
+      </div> <!-- End of Tab 3: Actions -->
 
       <!-- Loading overlay -->
       <div id="loading-overlay" class="loading-overlay hidden">

@@ -61,6 +61,8 @@ import type {
   TailorChange,
   TemplateId,
   UserSettings,
+  MatchAnalysis,
+  JobData,
 } from "@/types";
 
 /* ------------------------------------------------------------------ */
@@ -167,6 +169,7 @@ export function TailorView() {
 
   const [job, setJob] = useState<JobMeta | null>(null);
   const [loadingJob, setLoadingJob] = useState(false);
+  const [matchAnalysis, setMatchAnalysis] = useState<MatchAnalysis | null>(null);
 
   const [tailored, setTailored] = useState<TailoredContent | null>(null);
   const [changes, setChanges] = useState<TailorChange[]>([]);
@@ -205,8 +208,8 @@ export function TailorView() {
           jobTitle: string;
           company: string;
           matchScore: number;
-          matchAnalysis?: { missingKeywords?: string[]; missingSkills?: string[] };
-          jobData?: { skills?: string[] };
+          matchAnalysis?: MatchAnalysis;
+          jobData?: JobData;
         }>(`/api/jobs/${activeJobId}`),
         api<{ settings: UserSettings }>("/api/settings").catch(() => null),
       ]);
@@ -217,16 +220,19 @@ export function TailorView() {
         matchScore: jobRes.matchScore || 71,
       });
 
+      if (jobRes.matchAnalysis) {
+        setMatchAnalysis(jobRes.matchAnalysis);
+      }
+
       // Extract unconfirmed skills dynamically per job
       const extractedSkills = (
         jobRes.matchAnalysis?.missingKeywords ||
-        jobRes.matchAnalysis?.missingSkills ||
-        jobRes.jobData?.skills ||
+        jobRes.jobData?.skills?.technical ||
         []
       ).filter((s: string) => typeof s === "string" && s.trim().length > 1);
 
       if (extractedSkills.length > 0) {
-        setUnconfirmedSkills(Array.from(new Set(extractedSkills)).slice(0, 5));
+        setUnconfirmedSkills(Array.from(new Set(extractedSkills)).slice(0, 5) as string[]);
       } else {
         const titleLower = (jobRes.jobTitle || "").toLowerCase();
         if (titleLower.includes("product")) {
@@ -253,6 +259,7 @@ export function TailorView() {
   // Reset all tailoring/job data state synchronously when activeJobId changes
   useEffect(() => {
     setJob(null);
+    setMatchAnalysis(null);
     setTailored(null);
     setChanges([]);
     setChangeSummary("");
@@ -594,39 +601,54 @@ export function TailorView() {
           {/* ==================== RIGHT: MATCH ANALYSIS PANEL ==================== */}
           <div className="lg:col-span-4 space-y-4">
             {/* Match Score Summary Card */}
-            <Card className="border-emerald-200 bg-emerald-50/50 dark:bg-emerald-950/20 dark:border-emerald-900">
+            <Card className="border-emerald-200 bg-emerald-50/50 dark:bg-emerald-950/20 dark:border-emerald-900 shadow-soft">
               <CardHeader className="pb-2">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-base font-bold text-emerald-900 dark:text-emerald-200">
                     Match score &amp; analysis
                   </CardTitle>
-                  <span className="text-2xl font-black text-emerald-600">{currentMatchScore}%</span>
+                  <span className="text-2xl font-black text-emerald-600 dark:text-emerald-400">{currentMatchScore}%</span>
                 </div>
-                <CardDescription className="text-xs text-emerald-700 dark:text-emerald-400">
+                <CardDescription className="text-xs text-emerald-700 dark:text-emerald-400/80">
                   ATS-style findings and AI suggestions
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3 pt-2">
                 <div className="space-y-2 text-xs">
-                  <div>
-                    <div className="flex justify-between font-semibold mb-1">
-                      <span>Hard Skills</span>
-                      <span className="text-emerald-700">88%</span>
-                    </div>
-                    <div className="h-2 w-full rounded-full bg-emerald-200 dark:bg-emerald-900">
-                      <div className="h-2 rounded-full bg-emerald-600" style={{ width: "88%" }} />
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between font-semibold mb-1">
-                      <span>Experience Relevance</span>
-                      <span className="text-emerald-700">92%</span>
-                    </div>
-                    <div className="h-2 w-full rounded-full bg-emerald-200 dark:bg-emerald-900">
-                      <div className="h-2 rounded-full bg-emerald-600" style={{ width: "92%" }} />
-                    </div>
-                  </div>
+                  {matchAnalysis?.categories?.length ? (
+                    matchAnalysis.categories.slice(0, 3).map((cat) => (
+                      <div key={cat.name} className="animate-slide-up">
+                        <div className="flex justify-between font-semibold mb-1">
+                          <span>{cat.label || cat.name}</span>
+                          <span className="text-emerald-700 dark:text-emerald-400">{Math.round(cat.score)}%</span>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-emerald-200/50 dark:bg-emerald-950">
+                          <div className="h-1.5 rounded-full bg-emerald-600 transition-all duration-500" style={{ width: `${cat.score}%` }} />
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <>
+                      <div>
+                        <div className="flex justify-between font-semibold mb-1">
+                          <span>Hard Skills</span>
+                          <span className="text-emerald-700">88%</span>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-emerald-200/50 dark:bg-emerald-950">
+                          <div className="h-1.5 rounded-full bg-emerald-600" style={{ width: "88%" }} />
+                        </div>
+                      </div>
+                      <div>
+                        <div className="flex justify-between font-semibold mb-1">
+                          <span>Experience Relevance</span>
+                          <span className="text-emerald-700">92%</span>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-emerald-200/50 dark:bg-emerald-950">
+                          <div className="h-1.5 rounded-full bg-emerald-600" style={{ width: "92%" }} />
+                        </div>
+                      </div>
+                    </>
+                  )}
                 </div>
               </CardContent>
             </Card>
@@ -760,25 +782,29 @@ export function TailorView() {
             </div>
 
             {/* Dimension Breakdown Bars */}
-            {[
-              { label: "Hard Skills", score: job?.matchScore ? Math.min(100, job.matchScore + 8) : 88 },
-              { label: "Experience Relevance", score: job?.matchScore ? Math.min(100, job.matchScore + 5) : 92 },
-              { label: "Projects & Achievements", score: job?.matchScore ? Math.min(100, job.matchScore) : 78 },
-              { label: "Education & Certifications", score: job?.matchScore ? Math.min(100, job.matchScore - 5) : 85 },
-              { label: "Domain Knowledge", score: job?.matchScore ? Math.min(100, job.matchScore - 2) : 80 },
-              { label: "Leadership & Communication", score: job?.matchScore ? Math.min(100, job.matchScore + 3) : 82 },
-            ].map((dim) => {
-              const color = dim.score >= 70 ? "#16a34a" : dim.score >= 40 ? "#f59e0b" : "#dc2626";
+            {(matchAnalysis?.categories?.length
+              ? matchAnalysis.categories
+              : [
+                  { label: "Hard Skills", name: "Hard Skills", score: job?.matchScore ? Math.min(100, job.matchScore + 8) : 88 },
+                  { label: "Experience Relevance", name: "Experience Relevance", score: job?.matchScore ? Math.min(100, job.matchScore + 5) : 92 },
+                  { label: "Projects & Achievements", name: "Projects & Achievements", score: job?.matchScore ? Math.min(100, job.matchScore) : 78 },
+                  { label: "Education & Certifications", name: "Education & Certifications", score: job?.matchScore ? Math.min(100, job.matchScore - 5) : 85 },
+                  { label: "Domain Knowledge", name: "Domain Knowledge", score: job?.matchScore ? Math.min(100, job.matchScore - 2) : 80 },
+                  { label: "Leadership & Communication", name: "Leadership & Communication", score: job?.matchScore ? Math.min(100, job.matchScore + 3) : 82 },
+                ]
+            ).map((dim) => {
+              const scoreVal = Math.round(dim.score);
+              const color = scoreVal >= 70 ? "#10b981" : scoreVal >= 40 ? "#f59e0b" : "#ef4444";
               return (
-                <div key={dim.label} className="space-y-1.5">
+                <div key={dim.name} className="space-y-1.5 animate-slide-up">
                   <div className="flex justify-between text-xs font-medium">
-                    <span className="text-slate-600 dark:text-slate-300">{dim.label}</span>
-                    <span style={{ color }} className="font-bold">{dim.score}%</span>
+                    <span className="text-slate-600 dark:text-slate-300">{dim.label || dim.name}</span>
+                    <span style={{ color }} className="font-bold">{scoreVal}%</span>
                   </div>
                   <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                     <div
-                      className="h-full rounded-full transition-all"
-                      style={{ width: `${dim.score}%`, backgroundColor: color }}
+                      className="h-full rounded-full transition-all duration-500"
+                      style={{ width: `${scoreVal}%`, backgroundColor: color }}
                     />
                   </div>
                 </div>

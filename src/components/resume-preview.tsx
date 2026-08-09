@@ -595,11 +595,23 @@ export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
           {hasSkills(content.skills) && (
             <section className="relative" style={{ marginBottom: 16 }}>
               {renderAiHover("Skills")}
-              <div style={{ fontSize: 12.5 }}>
-                <strong style={{ color: "#0f172a" }}>Technical: &nbsp;</strong>
-                <span style={{ color: "#334155" }}>
-                  {[...(content.skills.technical || []), ...(content.skills.tools || [])].join(", ")}
-                </span>
+              <div style={{ fontSize: 12.5, display: "flex", flexDirection: "column", gap: "4px" }}>
+                {content.skills.technical?.length > 0 && (
+                  <div>
+                    <strong style={{ color: "#0f172a" }}>Technical Skills: &nbsp;</strong>
+                    <span style={{ color: "#334155" }}>
+                      {content.skills.technical.join(", ")}
+                    </span>
+                  </div>
+                )}
+                {content.skills.soft?.length > 0 && (
+                  <div>
+                    <strong style={{ color: "#0f172a" }}>Soft Skills: &nbsp;</strong>
+                    <span style={{ color: "#334155" }}>
+                      {content.skills.soft.join(", ")}
+                    </span>
+                  </div>
+                )}
               </div>
             </section>
           )}
@@ -663,7 +675,7 @@ export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
                 <h3 style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", color: "#64748b", borderBottom: "1px solid #cbd5e1", paddingBottom: 2, marginBottom: 8 }}>
                   Skills
                 </h3>
-                <div style={{ display: "grid", gap: 8 }}>
+                <div style={{ display: "grid", gap: 8, marginBottom: 16 }}>
                   {[...(content.skills.technical || []), ...(content.skills.tools || [])].slice(0, 10).map((sk, idx) => (
                     <div key={idx}>
                       <div style={{ fontSize: 11, fontWeight: 600, color: "#334155", marginBottom: 2 }}>{sk}</div>
@@ -673,6 +685,17 @@ export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
                     </div>
                   ))}
                 </div>
+
+                {content.skills.soft?.length > 0 && (
+                  <div style={{ marginTop: 12 }}>
+                    <h4 style={{ fontSize: 10.5, fontWeight: 700, textTransform: "uppercase", color: "#64748b", marginBottom: 4 }}>
+                      Soft Skills
+                    </h4>
+                    <div style={{ fontSize: 11, color: "#475569", lineHeight: 1.4 }}>
+                      {content.skills.soft.join(", ")}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -849,7 +872,7 @@ export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
                 Skills
               </h2>
               <ul style={{ margin: 0, paddingLeft: 16, listStyleType: "disc", fontSize: 12 }}>
-                {content.skills.technical?.length > 0 && <li><strong>Programming &amp; Technical:</strong> {content.skills.technical.join(", ")}</li>}
+                {content.skills.technical?.length > 0 && <li><strong>Technical Skills:</strong> {content.skills.technical.join(", ")}</li>}
                 {content.skills.tools?.length > 0 && <li><strong>Tools &amp; Platforms:</strong> {content.skills.tools.join(", ")}</li>}
                 {content.skills.soft?.length > 0 && <li><strong>Soft Skills:</strong> {content.skills.soft.join(", ")}</li>}
               </ul>
@@ -913,10 +936,13 @@ export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
             </h2>
             <ul style={{ margin: 0, paddingLeft: 16, listStyleType: "disc", fontSize: 12 }}>
               {content.skills.technical?.length > 0 && (
-                <li><strong>Technical:</strong> {content.skills.technical.join(", ")}</li>
+                <li><strong>Technical Skills:</strong> {content.skills.technical.join(", ")}</li>
               )}
               {content.skills.tools?.length > 0 && (
                 <li><strong>Tools &amp; Software:</strong> {content.skills.tools.join(", ")}</li>
+              )}
+              {content.skills.soft?.length > 0 && (
+                <li><strong>Soft Skills:</strong> {content.skills.soft.join(", ")}</li>
               )}
             </ul>
           </section>
