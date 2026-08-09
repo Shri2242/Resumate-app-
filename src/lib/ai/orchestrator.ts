@@ -2022,51 +2022,36 @@ export function recategorizeSkills(skills: { technical?: string[]; soft?: string
   languages: string[];
   tools: string[];
 } {
-  const allSkills = new Set<string>();
-  
-  const addSkills = (arr?: string[]) => {
+  const technicalSet = new Set<string>();
+  const softSet = new Set<string>();
+
+  const cleanAndAdd = (arr: string[] | undefined, targetSet: Set<string>) => {
     if (Array.isArray(arr)) {
       arr.forEach(s => {
-        if (s && s.trim()) allSkills.add(s.trim());
+        if (s && s.trim()) {
+          targetSet.add(s.trim());
+        }
       });
     }
   };
-  
-  addSkills(skills.technical);
-  addSkills(skills.soft);
-  addSkills(skills.languages);
-  addSkills(skills.tools);
 
-  const technical: string[] = [];
-  const soft: string[] = [];
-  const languages: string[] = [];
-  const tools: string[] = [];
+  // 1. Preserve existing technical and soft skills categorizations (trust the AI / user edits)
+  cleanAndAdd(skills.technical, technicalSet);
+  cleanAndAdd(skills.soft, softSet);
 
-  const softLower = new Set([
-    "communication", "leadership", "problem solving", "cross-functional", "collaboration", "teamwork", "adaptability",
-    "critical thinking", "time management", "interpersonal", "negotiation", "presentation", "public speaking",
-    "mentoring", "active listening", "empathy", "creativity", "decision making", "conflict resolution",
-    "stakeholder management", "strategic thinking", "self-starter", "influence", "cross-functional collaboration",
-    "verbal communication", "written communication", "emotional intelligence", "team management", "mentorship",
-    "people management", "relationship building", "active listener", "creative thinking", "organizational skills"
-  ]);
+  // 2. Languages and tools are merged into technical skills
+  cleanAndAdd(skills.languages, technicalSet);
+  cleanAndAdd(skills.tools, technicalSet);
 
-  allSkills.forEach(skill => {
-    const lower = skill.toLowerCase().trim();
-    
-    // Check if it's a soft skill
-    const isSoft = Array.from(softLower).some(s => 
-      lower === s || 
-      lower.includes(s)
-    );
-    
-    if (isSoft) {
-      soft.push(skill);
-    } else {
-      // Everything else (languages, databases, programming, tools, technologies, domain concepts) goes to technical skills
-      technical.push(skill);
-    }
+  // 3. Prevent duplicate skills across sections (favor soft skills if listed in both)
+  softSet.forEach(s => {
+    technicalSet.delete(s);
   });
 
-  return { technical, soft, languages, tools };
+  return {
+    technical: Array.from(technicalSet),
+    soft: Array.from(softSet),
+    languages: [],
+    tools: []
+  };
 }
